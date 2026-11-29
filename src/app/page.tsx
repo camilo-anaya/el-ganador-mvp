@@ -2078,33 +2078,7 @@ export default function CompactWhiteMarketplacePage() {
                 <span>📜</span> Marco Legal &amp; Coljuegos
               </Link>
               {/* RECUADRO CERTIFICADO MATEMÁTICO EN LA TABLA/MENÚ IZQUIERDO */}
-              <Link
-  href="/certificado-matematico"
-  target="_blank"
-  rel="noopener noreferrer"
-  onClick={() => setShowMobileMenu(false)}
-  style={{
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: '10px 12px',
-    borderRadius: '10px',
-    background: 'rgba(212, 175, 55, 0.1)',
-    border: '1.5px solid rgba(212, 175, 55, 0.45)',
-    color: '#f5d47a',
-    fontWeight: 800,
-    textDecoration: 'none',
-    margin: '4px 0',
-  }}
->
-  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-    <span>📐</span>
-    <span style={{ fontSize: '13px' }}>Certificado Matemático</span>
-  </div>
-  <span style={{ fontSize: '10px', background: 'rgba(212, 175, 55, 0.25)', border: '1px solid #d4af37', padding: '2px 6px', borderRadius: '4px', fontWeight: 900, color: '#fef08a' }}>
-    Nueva Ventana ↗
-  </span>
-</Link>
+              <MathematicalCertificateCard />
             </nav>
 
             {/* Botón Cerrar Sesión en el menú móvil */}
