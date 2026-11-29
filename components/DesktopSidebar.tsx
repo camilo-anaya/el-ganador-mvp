@@ -127,8 +127,36 @@ export default function DesktopSidebar() {
           >
             <span>📜</span> Marco Legal &amp; Coljuegos
           </Link>
-          {/* RECUADRO OFICIAL: CERTIFICADO MATEMÁTICO & CRIPTOGRÁFICO */}
-          <MathematicalCertificateCard defaultOpen={false} />
+          {/* ENLACE OFICIAL: CERTIFICADO MATEMÁTICO & CRIPTOGRÁFICO EN NUEVA VENTANA */}
+          <Link
+            href="/certificado-matematico"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`toc-link ${pathname === '/certificado-matematico' ? 'active' : ''}`}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              background: 'rgba(212, 175, 55, 0.1)',
+              border: '1.5px solid rgba(212, 175, 55, 0.45)',
+              color: '#f5d47a',
+              fontWeight: 800,
+              borderRadius: '8px',
+              padding: '9px 12px',
+              margin: '5px 0',
+              textDecoration: 'none',
+              boxShadow: '0 2px 10px rgba(0, 0, 0, 0.25)',
+            }}
+            title="Abrir Certificado Matemático y Criptográfico en una nueva ventana"
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '16px' }}>📐</span>
+              <span style={{ fontSize: '12.5px' }}>Certificado Matemático</span>
+            </div>
+            <span style={{ fontSize: '10px', background: 'rgba(212, 175, 55, 0.25)', border: '1px solid #d4af37', padding: '2px 6px', borderRadius: '4px', fontWeight: 900, color: '#fef08a' }}>
+              Nueva Ventana ↗
+            </span>
+          </Link>
           <Link
             href="/terminos"
             className={`toc-link ${pathname === '/terminos' ? 'active' : ''}`}
