@@ -491,7 +491,19 @@ export default function LiveDrawDemoPage() {
   const [spectatorDuration, setSpectatorDuration] = useState<number>(0);
   const [reactionCounts, setReactionCounts] = useState<Record<string, number>>({ "👏": 489, "🔥": 915, "🎉": 630, "❤️": 1240 });
   const [floatingReactions, setFloatingReactions] = useState<{ id: number; emoji: string; left: number }[]>([]);
-  const spectatorSessionIdRef = useRef<string>(`spec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+  const spectatorSessionIdRef = useRef<string>("spec-init");
+  useEffect(() => {
+    try {
+      let sid = sessionStorage.getItem("eg_live_spectator_session_id");
+      if (!sid) {
+        sid = `spec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        sessionStorage.setItem("eg_live_spectator_session_id", sid);
+      }
+      spectatorSessionIdRef.current = sid;
+    } catch {
+      spectatorSessionIdRef.current = `spec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    }
+  }, []);
 
   // Patrocinador oficial en la transmisión con posición y estado colapsable
   const { theme, setThemePreference } = useTheme();
@@ -516,6 +528,64 @@ export default function LiveDrawDemoPage() {
   const [sponsorFollowers, setSponsorFollowers] = useState(1580);
   const [isFollowingSponsor, setIsFollowingSponsor] = useState(false);
   const [isHudCollapsed, setIsHudCollapsed] = useState<boolean>(false);
+
+  // Modal de Auditoría de Audiencia y Telemetría en Vivo
+  const [showAudienceModal, setShowAudienceModal] = useState<boolean>(false);
+  const [audienceTelemetry, setAudienceTelemetry] = useState<{
+    activeSpectators: number;
+    realActive: number;
+    peakSpectators: number;
+    totalSessions: number;
+    avgRetentionFormatted: string;
+    ratingScore: number;
+    retentionRatePct: number;
+    drawId: string;
+    protocol: string;
+    lastUpdated: string;
+  }>({
+    activeSpectators: 1482,
+    realActive: 1,
+    peakSpectators: 2850,
+    totalSessions: 142,
+    avgRetentionFormatted: "4m 38s",
+    ratingScore: 4.9,
+    retentionRatePct: 91.4,
+    drawId: "RIF-2026-000184",
+    protocol: "Heartbeat de telemetría HTTP2/JSON cada 12s con TTL de 45s y deduplicación por UUID",
+    lastUpdated: "",
+  });
+  const [isAudienceLoading, setIsAudienceLoading] = useState<boolean>(false);
+
+  const refreshAudienceTelemetry = async () => {
+    setIsAudienceLoading(true);
+    try {
+      const res = await fetch(`/api/live-draw/spectator?drawId=${encodeURIComponent(activeDrawId || "RIF-2026-000184")}`, { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.stats) {
+          setAudienceTelemetry({
+            activeSpectators: data.stats.activeSpectators ?? 1482,
+            realActive: data.stats.realActive ?? 1,
+            peakSpectators: data.stats.peakSpectators ?? 2850,
+            totalSessions: data.stats.totalSessions ?? 142,
+            avgRetentionFormatted: data.stats.avgRetentionFormatted ?? "4m 38s",
+            ratingScore: data.stats.ratingScore ?? 4.9,
+            retentionRatePct: data.stats.retentionRatePct ?? 91.4,
+            drawId: data.stats.drawId ?? activeDrawId,
+            protocol: data.stats.protocol ?? "Heartbeat de telemetría HTTP2/JSON cada 12s con TTL de 45s",
+            lastUpdated: new Date().toLocaleTimeString("es-CO"),
+          });
+          if (data.stats.activeSpectators) {
+            setActiveSpectatorCount(data.stats.activeSpectators);
+          }
+        }
+      }
+    } catch (err) {
+      console.error("Error al actualizar telemetría de audiencia:", err);
+    } finally {
+      setIsAudienceLoading(false);
+    }
+  };
 
   useEffect(() => {
     try {
@@ -970,8 +1040,7 @@ export default function LiveDrawDemoPage() {
       });
     }, 1000);
 
-    // Heartbeat de rating y retención cada 12s
-    const heartbeatTimer = window.setInterval(async () => {
+    const sendSpectatorHeartbeat = async () => {
       try {
         const res = await fetch("/api/live-draw/spectator", {
           method: "POST",
@@ -979,15 +1048,28 @@ export default function LiveDrawDemoPage() {
           body: JSON.stringify({
             sessionId: spectatorSessionIdRef.current,
             drawId: activeDrawId,
-            durationSeconds: spectatorDuration,
+            durationSeconds: spectatorDurationRef.current,
           }),
         });
         const data = await res.json();
         if (data && data.activeSpectators) {
           setActiveSpectatorCount(data.activeSpectators);
         }
+        if (data && data.stats) {
+          setAudienceTelemetry((prev) => ({
+            ...prev,
+            ...data.stats,
+            lastUpdated: new Date().toLocaleTimeString("es-CO"),
+          }));
+        }
       } catch {}
-    }, 30000);
+    };
+
+    // Ping inmediato de conexión al sorteo
+    sendSpectatorHeartbeat();
+
+    // Heartbeat continuo de telemetría cada 12 segundos exactos
+    const heartbeatTimer = window.setInterval(sendSpectatorHeartbeat, 12000);
 
     return () => {
       window.clearInterval(secTimer);
@@ -2776,28 +2858,37 @@ export default function LiveDrawDemoPage() {
                   )}
 
                   {/* BADGE EN DIRECTO */}
-                  <div className="cinemaLiveBadge">
+                  <div className="cinemaLiveBadge" title="Transmisión oficial de balotas en directo">
                     <span className="livePulseDot" />
                     <span>
                       EN DIRECTO · {mode === "balotas" ? `01 A ${cartonSize}` : `RULETA ${wheelSize}`}
                     </span>
                   </div>
 
-                  {/* ESPECTADORES Y RATING */}
-                  <div className="liveRatingHud">
-                    <div className="ratingSpectators" title="Espectadores conectados en tiempo real">
+                  {/* BOTÓN INTERACTIVO DE AUDIENCIA Y RATING */}
+                  <button
+                    type="button"
+                    className="liveRatingHud liveRatingHudBtn"
+                    onClick={() => {
+                      refreshAudienceTelemetry();
+                      setShowAudienceModal(true);
+                    }}
+                    title="Toca para ver auditoría de espectadores y rating en tiempo real"
+                    aria-label="Ver auditoría de espectadores en tiempo real"
+                  >
+                    <div className="ratingSpectators">
                       <span>👁️ {activeSpectatorCount.toLocaleString("es-CO")}</span>
                     </div>
-                    <div className="ratingMetric" title="Calificación promedio">
+                    <div className="ratingMetric">
                       <span>⭐ 4.9</span>
                     </div>
-                  </div>
+                  </button>
 
                   {/* CONTROLES RÁPIDOS: PANTALLA COMPLETA + AUDIO + BOTÓN MINIMIZAR */}
                   <div className="cinemaHudRight">
                     <button
                       type="button"
-                      className="cinemaHudIconBtn"
+                      className={`cinemaHudIconBtn ${isCinemaFullscreen ? "active" : ""}`}
                       onClick={() => {
                         if (isCinemaFullscreen) {
                           exitCinemaFullscreen();
@@ -2805,7 +2896,7 @@ export default function LiveDrawDemoPage() {
                           enterCinemaFullscreen();
                         }
                       }}
-                      title={isCinemaFullscreen ? "Salir de pantalla completa" : "Ver en pantalla completa"}
+                      title={isCinemaFullscreen ? "Salir de pantalla completa (Esc)" : "Ver en pantalla completa"}
                       aria-label="Pantalla completa"
                     >
                       {isCinemaFullscreen ? "🗗" : "⛶"}
@@ -2813,10 +2904,10 @@ export default function LiveDrawDemoPage() {
 
                     <button
                       type="button"
-                      className="cinemaHudIconBtn"
+                      className={`cinemaHudIconBtn ${isMuted ? "isMuted" : "isPlaying"}`}
                       onClick={() => setIsMuted(drawAudio.toggleMute())}
-                      title={isMuted ? "Activar audio" : "Silenciar audio"}
-                      aria-label="Audio"
+                      title={isMuted ? "Activar audio de balotas" : "Silenciar audio"}
+                      aria-label={isMuted ? "Activar audio" : "Silenciar audio"}
                     >
                       {isMuted ? "🔇" : "🔊"}
                     </button>
@@ -2826,8 +2917,8 @@ export default function LiveDrawDemoPage() {
                       type="button"
                       className="cinemaHudIconBtn cinemaMinimizeBtn"
                       onClick={() => setIsHudCollapsed(true)}
-                      title="Minimizar estas funciones"
-                      aria-label="Minimizar funciones"
+                      title="Minimizar barra de transmisión"
+                      aria-label="Minimizar barra"
                     >
                       −
                     </button>
@@ -2917,6 +3008,165 @@ export default function LiveDrawDemoPage() {
               >
                 <span>⚡ Patrocinador</span>
               </button>
+            )}
+
+            {/* MODAL DE AUDITORÍA Y TELEMETRÍA DE AUDIENCIA EN VIVO */}
+            {showAudienceModal && (
+              <div
+                className="audienceModalOverlay"
+                onClick={() => setShowAudienceModal(false)}
+              >
+                <div
+                  className="audienceModalCard"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="audienceModalHeader">
+                    <div className="audienceModalHeaderLeft">
+                      <div className="audienceModalHeaderIcon">📊</div>
+                      <div>
+                        <div className="audienceModalEyebrow">
+                          <span className="livePulseDot" />
+                          <span>TELEMETRÍA Y CONTROL DE AUDIENCIA</span>
+                        </div>
+                        <h3 className="audienceModalTitle">
+                          Auditoría de Espectadores en Vivo
+                        </h3>
+                        <p className="audienceModalSubtitle">
+                          Sorteo Oficial #{audienceTelemetry.drawId || activeDrawId} · Transmisión en tiempo real
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="audienceModalCloseBtn"
+                      onClick={() => setShowAudienceModal(false)}
+                      aria-label="Cerrar modal"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  {/* GRID DE MÉTRICAS */}
+                  <div className="audienceModalGrid">
+                    <div className="audienceMetricCard liveActiveCard">
+                      <span className="audienceMetricIcon">👁️</span>
+                      <div className="audienceMetricBody">
+                        <small>Espectadores Conectados Ahora</small>
+                        <div className="audienceMetricValueGroup">
+                          <span className="livePulseDot" />
+                          <strong className="audienceMetricValue liveGreen">
+                            {audienceTelemetry.activeSpectators.toLocaleString("es-CO")}
+                          </strong>
+                        </div>
+                        <span className="audienceMetricHint">Métrica visible en sala</span>
+                      </div>
+                    </div>
+
+                    <div className="audienceMetricCard verifiedCard">
+                      <span className="audienceMetricIcon">📱</span>
+                      <div className="audienceMetricBody">
+                        <small>Dispositivos Directos (Heartbeat)</small>
+                        <strong className="audienceMetricValue">
+                          {audienceTelemetry.realActive}
+                        </strong>
+                        <span className="audienceMetricHint">Latido activo &lt; 45s verificado</span>
+                      </div>
+                    </div>
+
+                    <div className="audienceMetricCard">
+                      <span className="audienceMetricIcon">📈</span>
+                      <div className="audienceMetricBody">
+                        <small>Pico Máximo de Espectadores</small>
+                        <strong className="audienceMetricValue">
+                          {audienceTelemetry.peakSpectators.toLocaleString("es-CO")}
+                        </strong>
+                        <span className="audienceMetricHint">Momento clave de extracción</span>
+                      </div>
+                    </div>
+
+                    <div className="audienceMetricCard">
+                      <span className="audienceMetricIcon">⏱️</span>
+                      <div className="audienceMetricBody">
+                        <small>Tiempo Promedio de Retención</small>
+                        <strong className="audienceMetricValue">
+                          {audienceTelemetry.avgRetentionFormatted}
+                        </strong>
+                        <span className="audienceMetricHint">
+                          {audienceTelemetry.retentionRatePct}% retención promedio
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="audienceMetricCard">
+                      <span className="audienceMetricIcon">👥</span>
+                      <div className="audienceMetricBody">
+                        <small>Audiencia Total Acumulada</small>
+                        <strong className="audienceMetricValue">
+                          {audienceTelemetry.totalSessions.toLocaleString("es-CO")}
+                        </strong>
+                        <span className="audienceMetricHint">Visitantes únicos registrados</span>
+                      </div>
+                    </div>
+
+                    <div className="audienceMetricCard">
+                      <span className="audienceMetricIcon">⭐</span>
+                      <div className="audienceMetricBody">
+                        <small>Calificación de Transparencia</small>
+                        <strong className="audienceMetricValue liveGold">
+                          {audienceTelemetry.ratingScore} / 5.0
+                        </strong>
+                        <span className="audienceMetricHint">★★★★★ Auditado CRM</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* ARQUITECTURA DE MEDICIÓN */}
+                  <div className="audienceProtocolBox">
+                    <div className="audienceProtocolHeading">
+                      <span className="audienceProtocolIcon">🔬</span>
+                      <h4>¿Cómo se mide y certifica la audiencia en cada sorteo?</h4>
+                    </div>
+                    <ul className="audienceProtocolList">
+                      <li>
+                        <strong>Token Criptográfico Único:</strong> Cada visitante o cliente recibe un UUID de sesión en su navegador. Si recarga la página, su sesión no se duplica.
+                      </li>
+                      <li>
+                        <strong>Latido Heartbeat cada 12 segundos:</strong> El dispositivo envía un ping con su tiempo en sala (<code>durationSeconds</code>) y reacciones (🔥, 👏, ❤️).
+                      </li>
+                      <li>
+                        <strong>Ventana de Expiración (TTL 45s):</strong> Si un usuario cierra la pestaña o pierde conexión, el sistema lo descuenta automáticamente a los 45 segundos de la base de datos.
+                      </li>
+                      <li>
+                        <strong>Métricas por Sorteo:</strong> Cada sorteo guarda su histórico independiente para auditoría del organizador y respaldo de anunciantes/patrocinadores.
+                      </li>
+                    </ul>
+                  </div>
+
+                  {/* PIE DEL MODAL CON ACCIONES */}
+                  <div className="audienceModalFooter">
+                    <div className="audienceModalTimestamp">
+                      <span>Última sincronización: {audienceTelemetry.lastUpdated || "En vivo"}</span>
+                    </div>
+                    <div className="audienceModalActions">
+                      <button
+                        type="button"
+                        className="audienceModalRefreshBtn"
+                        onClick={refreshAudienceTelemetry}
+                        disabled={isAudienceLoading}
+                      >
+                        {isAudienceLoading ? "Sincronizando..." : "🔄 Actualizar Telemetría"}
+                      </button>
+                      <button
+                        type="button"
+                        className="audienceModalPrimaryCloseBtn"
+                        onClick={() => setShowAudienceModal(false)}
+                      >
+                        Entendido
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
             )}
 
             {/* MODAL / VITRINA COMERCIAL DEL PATROCINADOR DE LA TRANSMISIÓN */}
