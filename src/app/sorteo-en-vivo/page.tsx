@@ -27,6 +27,7 @@ import {
 import { useTheme } from "../../context/ThemeContext";
 import { addWonPrize, getNotificationPrefs } from "../../lib/notifications";
 import { showNativeNotification } from "../../lib/nativeNotifications";
+import { ConfettiCelebration } from "../../components/ConfettiCelebration";
 import "./page.css";
 
 type GameMode = "balotas" | "ruleta";
@@ -2597,17 +2598,20 @@ export default function LiveDrawDemoPage() {
         </audio>
       </div>
 
+      {/* ESTALLIDOS Y CAÑONES DE CONFETI EN TIEMPO REAL AL SALIR LA BALOTA GANADORA */}
+      <ConfettiCelebration active={showCelebration || phase === "winner"} />
+
       {/* LLUVIA DE CONFETI Y DESTELLOS CONTINUA DURANTE LA CELEBRACIÓN DEL GANADOR */}
-      {showCelebration && (
+      {(showCelebration || phase === "winner") && (
         <div className="celebrationOverlay" aria-hidden="true">
-          {Array.from({ length: 70 }, (_, i) => (
+          {Array.from({ length: 90 }, (_, i) => (
             <div
               key={i}
-              className={`confettiParticle confetti_${i % 5}`}
+              className={`confettiParticle confetti_${i % 6}`}
               style={{
-                left: `${(i / 70) * 100}%`,
-                animationDelay: `${(i % 14) * 0.22}s`,
-                animationDuration: `${2.4 + (i % 5) * 0.45}s`,
+                left: `${(i / 90) * 100}%`,
+                animationDelay: `${(i % 15) * 0.18}s`,
+                animationDuration: `${2.2 + (i % 6) * 0.4}s`,
               }}
             />
           ))}
