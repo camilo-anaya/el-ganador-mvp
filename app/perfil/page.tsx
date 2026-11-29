@@ -26,7 +26,7 @@ export default function PerfilClientePage() {
   const [notifyLiveDraws, setNotifyLiveDraws] = useState(true);
   const [savedNotice, setSavedNotice] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
-  const { theme, themePreference, setThemePreference } = useTheme();
+  const { theme, themePreference, setThemePreference, toggleTheme } = useTheme();
   const [showThemeModal, setShowThemeModal] = useState(false);
 
   // 1. Carga inicial desde localStorage
@@ -217,6 +217,31 @@ export default function PerfilClientePage() {
               Cuenta de Comprador · Colombia (+18)
             </small>
           </div>
+        </div>
+
+        {/* Botón rápido de cambio de Tema Claro / Oscuro en cabecera */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <button
+            type="button"
+            aria-label={isDark ? "Cambiar a Modo Claro" : "Cambiar a Modo Oscuro"}
+            onClick={toggleTheme}
+            style={{
+              padding: '7px 13px',
+              borderRadius: '999px',
+              border: `1.5px solid ${isDark ? 'rgba(255, 255, 255, 0.25)' : '#cbd5e1'}`,
+              background: isDark ? 'rgba(255, 255, 255, 0.1)' : '#f1f5f9',
+              color: textColor,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontWeight: 800,
+              fontSize: '13px',
+              transition: 'all 0.2s ease',
+            }}
+          >
+            <span>{isDark ? '☀️ Modo Claro' : '🌙 Modo Oscuro'}</span>
+          </button>
         </div>
       </header>
 
@@ -596,6 +621,91 @@ export default function PerfilClientePage() {
                     style={{ width: '18px', height: '18px', accentColor: '#007AFF' }}
                   />
                 </label>
+
+                {/* SELECTOR DIRECTO DE TEMA: CLARO | OSCURO | AUTOMÁTICO */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '6px' }}>
+                  <label style={{ fontSize: '0.8rem', fontWeight: 700, color: subtextColor }}>
+                    Tema de Visualización
+                  </label>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(3, 1fr)',
+                      gap: '8px',
+                      padding: '4px',
+                      borderRadius: '14px',
+                      background: isDark ? 'rgba(255, 255, 255, 0.05)' : '#e2e8f0',
+                      border: `1px solid ${cardBorder}`,
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setThemePreference('light')}
+                      style={{
+                        padding: '10px 8px',
+                        borderRadius: '10px',
+                        border: 'none',
+                        cursor: 'pointer',
+                        fontWeight: 800,
+                        fontSize: '12.5px',
+                        background: themePreference === 'light' ? '#ffffff' : 'transparent',
+                        color: themePreference === 'light' ? '#0f172a' : subtextColor,
+                        boxShadow: themePreference === 'light' ? '0 2px 8px rgba(0,0,0,0.12)' : 'none',
+                        transition: 'all 0.2s ease',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '5px',
+                      }}
+                    >
+                      <span>☀️</span> Claro
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setThemePreference('dark')}
+                      style={{
+                        padding: '10px 8px',
+                        borderRadius: '10px',
+                        border: 'none',
+                        cursor: 'pointer',
+                        fontWeight: 800,
+                        fontSize: '12.5px',
+                        background: themePreference === 'dark' ? '#007AFF' : 'transparent',
+                        color: themePreference === 'dark' ? '#ffffff' : subtextColor,
+                        boxShadow: themePreference === 'dark' ? '0 2px 8px rgba(0,122,255,0.4)' : 'none',
+                        transition: 'all 0.2s ease',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '5px',
+                      }}
+                    >
+                      <span>🌙</span> Oscuro
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setThemePreference('system')}
+                      style={{
+                        padding: '10px 8px',
+                        borderRadius: '10px',
+                        border: 'none',
+                        cursor: 'pointer',
+                        fontWeight: 800,
+                        fontSize: '12.5px',
+                        background: themePreference === 'system' ? (isDark ? '#334155' : '#ffffff') : 'transparent',
+                        color: themePreference === 'system' ? textColor : subtextColor,
+                        boxShadow: themePreference === 'system' ? '0 2px 8px rgba(0,0,0,0.12)' : 'none',
+                        transition: 'all 0.2s ease',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '5px',
+                      }}
+                    >
+                      <span>📱</span> Auto
+                    </button>
+                  </div>
+                </div>
 
                 {/* SELECTOR DE TEMA CLARO / OSCURO */}
                 <div

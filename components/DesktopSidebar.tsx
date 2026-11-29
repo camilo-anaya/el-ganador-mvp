@@ -10,10 +10,12 @@ import { usePathname } from 'next/navigation';
 import { performLogout } from '@/lib/logout';
 import { readSurface } from '@/lib/auth-role';
 import MathematicalCertificateCard from '@/components/MathematicalCertificateCard';
+import { useTheme } from '@/context/ThemeContext';
 
 export default function DesktopSidebar() {
   const pathname = usePathname();
   const [isBusiness, setIsBusiness] = useState(false);
+  const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
     setIsBusiness(readSurface() === 'business');
@@ -88,6 +90,25 @@ export default function DesktopSidebar() {
           >
             <span>⚙️</span> Mi Perfil y Seguridad
           </Link>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="toc-link"
+            style={{
+              width: '100%',
+              background: 'transparent',
+              border: 'none',
+              color: 'inherit',
+              cursor: 'pointer',
+              textAlign: 'left',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+            }}
+          >
+            <span>{theme === 'dark' ? '☀️' : '🌙'}</span>
+            <span>{theme === 'dark' ? 'Modo Claro' : 'Modo Oscuro'}</span>
+          </button>
           <button
             type="button"
             onClick={() => void performLogout()}

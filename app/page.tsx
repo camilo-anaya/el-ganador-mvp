@@ -830,7 +830,7 @@ export default function CompactWhiteMarketplacePage() {
   }, [activeSponsorAds]);
 
   const currentAdTheme = VIBRANT_AD_THEMES[safeAdIndex % VIBRANT_AD_THEMES.length];
-  const { theme, setThemePreference } = useTheme();
+  const { theme, setThemePreference, toggleTheme } = useTheme();
 
   // Controladores táctiles y de avance / retroceso para el Carrusel de Patrocinadores
   const adTouchStartX = useRef<number | null>(null);
@@ -1763,8 +1763,33 @@ export default function CompactWhiteMarketplacePage() {
           </div>
         </div>
 
-        {/* Notificaciones (Selector de tema trasladado a Perfil) */}
+        {/* Acciones de la barra superior */}
         <div className="topbar-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {/* BOTÓN RÁPIDO DE CAMBIO DE TEMA CLARO / OSCURO */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            title={theme === 'dark' ? 'Activar modo claro' : 'Activar modo oscuro'}
+            className="theme-toggle-btn"
+            style={{
+              background: theme === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)',
+              border: theme === 'dark' ? '1px solid rgba(255, 255, 255, 0.2)' : '1px solid rgba(0, 0, 0, 0.1)',
+              borderRadius: '50%',
+              width: '34px',
+              height: '34px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              fontSize: '16px',
+              padding: 0,
+              color: theme === 'dark' ? '#ffffff' : '#000000',
+              transition: 'all 0.2s ease',
+            }}
+          >
+            {theme === 'dark' ? '☀️' : '🌙'}
+          </button>
           {isBusinessSession && (
             <Link
               href="/empresario"

@@ -44,6 +44,31 @@ export default function RootLayout({
       <head>
         {/* Script oficial de Wompi indispensable para widget checkout */}
         <script src="https://checkout.wompi.co/widget.js" async />
+        {/* Script anti-parpadeo inmediato para Modo Claro y Modo Oscuro */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                try {
+                  var p = localStorage.getItem('elganador_theme_preference') || 'light';
+                  var m = p;
+                  if (p === 'system') {
+                    m = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                  }
+                  document.documentElement.setAttribute('data-theme', m);
+                  document.documentElement.style.colorScheme = m;
+                  if (m === 'dark') {
+                    document.documentElement.classList.add('dark');
+                    document.documentElement.classList.remove('light');
+                  } else {
+                    document.documentElement.classList.remove('dark');
+                    document.documentElement.classList.add('light');
+                  }
+                } catch(e) {}
+              })();
+            `,
+          }}
+        />
       </head>
       <body suppressHydrationWarning>
         <NativeAppBridge />

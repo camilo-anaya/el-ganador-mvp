@@ -19,7 +19,7 @@ import Formulario8Modal from '@/components/Formulario8Modal';
 function PanelEmpresarioContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { theme } = useTheme();
+  const { theme, toggleTheme } = useTheme();
   const isDark = theme === 'dark';
   const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
   const [kybApproved, setKybApproved] = useState<boolean>(true);
@@ -1182,6 +1182,29 @@ function PanelEmpresarioContent() {
             }}
           >
             📤 <span className="topbar-action-label">Compartir</span>
+          </button>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isDark ? "Cambiar a Modo Claro" : "Cambiar a Modo Oscuro"}
+            title={isDark ? "Activar Modo Claro" : "Activar Modo Oscuro"}
+            style={{
+              background: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)',
+              border: isDark ? '1px solid rgba(255, 255, 255, 0.2)' : '1px solid rgba(0, 0, 0, 0.1)',
+              borderRadius: '50%',
+              width: '32px',
+              height: '32px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              fontSize: '15px',
+              padding: 0,
+              color: isDark ? '#ffffff' : '#000000',
+              marginRight: '4px',
+            }}
+          >
+            {isDark ? '☀️' : '🌙'}
           </button>
           <button
             type="button"

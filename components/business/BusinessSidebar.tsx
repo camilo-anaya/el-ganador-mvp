@@ -5,6 +5,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { performLogout } from '@/lib/logout';
+import { useTheme } from '@/context/ThemeContext';
 
 export type BusinessNavKey = 'marketplace' | 'perfil' | 'estados' | 'rifas' | 'publicidad' | 'crm' | 'kyb' | 'legal' | 'envivo';
 
@@ -21,6 +22,7 @@ export const BUSINESS_NAV_ITEMS: Array<{ key: BusinessNavKey; label: string; hre
 ];
 
 export default function BusinessSidebar({ activeKey }: { activeKey?: BusinessNavKey | string }) {
+  const { theme, toggleTheme } = useTheme();
   return (
     <aside className="desktop-toc-sidebar" aria-label="Navegación del portal empresarial">
       <div className="toc-section">
@@ -41,6 +43,26 @@ export default function BusinessSidebar({ activeKey }: { activeKey?: BusinessNav
       <div className="toc-section">
         <span className="toc-heading">🔐 CUENTA EMPRESARIAL</span>
         <nav className="toc-nav-list">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="toc-link"
+            style={{
+              width: '100%',
+              background: 'transparent',
+              border: 'none',
+              color: 'inherit',
+              cursor: 'pointer',
+              textAlign: 'left',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              marginBottom: '6px',
+            }}
+          >
+            <span>{theme === 'dark' ? '☀️' : '🌙'}</span>
+            <span>{theme === 'dark' ? 'Modo Claro' : 'Modo Oscuro'}</span>
+          </button>
           <button
             type="button"
             onClick={() => void performLogout()}
