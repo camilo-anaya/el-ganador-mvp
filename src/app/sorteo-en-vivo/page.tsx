@@ -323,6 +323,7 @@ export default function LiveDrawDemoPage() {
   const [winnerTicket, setWinnerTicket] = useState<WinnerTicket | null>(null);
   const [showTicketModal, setShowTicketModal] = useState(false);
   const [ticketViewMode, setTicketViewMode] = useState<"public" | "private">("public");
+  const [ticketActiveSection, setTicketActiveSection] = useState<"client" | "business">("business");
   const [stageSecondsLeft, setStageSecondsLeft] = useState<number>(0);
   const [countdownNumber, setCountdownNumber] = useState<number | string | null>(null);
   const [audioStatus, setAudioStatus] = useState<AudioStatusSnapshot>({ state: "idle", message: "" });
@@ -450,6 +451,10 @@ export default function LiveDrawDemoPage() {
     clientAccount?.role === "business" ||
     (typeof window !== "undefined" && readSurface() === "business")
   );
+
+  useEffect(() => {
+    setTicketActiveSection(isOperator ? "business" : "client");
+  }, [isOperator]);
   const [userTicketNumber, setUserTicketNumber] = useState<string>("");
   const [ticketSaveFeedback, setTicketSaveFeedback] = useState<string>("");
   const [copiedClientLink, setCopiedClientLink] = useState<boolean>(false);
@@ -4907,125 +4912,209 @@ export default function LiveDrawDemoPage() {
       {showTicketModal && winnerTicket && (
         <div className="winnerTicketModalOverlay" role="dialog" aria-modal="true" aria-labelledby="ticketWinnerTitle">
           <div className="winnerTicketContainer">
-            {/* SELECTOR OFICIAL: VISTA PÚBLICA VS TIQUETE PRIVADO DE COBRO */}
-            <div className="ticketModeSelector" role="tablist" aria-label="Modo de visualización del tiquete">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={ticketViewMode === "public"}
-                className={`btnModeTab ${ticketViewMode === "public" ? "active" : ""}`}
-                onClick={() => setTicketViewMode("public")}
-              >
-                🌐 1. Vista Pública (Habeas Data)
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={ticketViewMode === "private"}
-                className={`btnModeTab ${ticketViewMode === "private" ? "active" : ""}`}
-                onClick={() => setTicketViewMode("private")}
-              >
-                🔐 2. Tiquete Privado (Cobro Oficial)
-              </button>
-            </div>
-
-            <div className="ticketModalTopBar">
+            {/* BARRA SUPERIOR Y CIERRE */}
+            <div className="ticketModalTopBar" style={{ marginBottom: "10px" }}>
               <span className={`ticketTopTag ${ticketViewMode === "private" ? "privateTag" : ""}`}>
                 {ticketViewMode === "public"
-                  ? "🎟️ TIQUETE GANADOR · VISTA PÚBLICA (AUTORIZA COLJUEGOS)"
-                  : "🔐 EXPEDIENTE PRIVADO DEL COMPRADOR · COBRO OFICIAL COLJUEGOS"}
+                  ? "🎟️ TIQUETE GANADOR · VISTA PÚBLICA (LEY 1581 / COLJUEGOS)"
+                  : "🔐 EXPEDIENTE PRIVADO DEL COMPRADOR · COBRO OFICIAL SARLAFT"}
               </span>
-              <div className="ticketTopActions">
-                <button
-                  type="button"
-                  className="btnTicketAction btnTicketChat"
-                  onClick={() => {
-                    setShowTicketModal(false);
-                    setShowWinnerChatModal(true);
-                  }}
-                  style={{
-                    background: "linear-gradient(135deg, #007AFF 0%, #0284c7 100%)",
-                    color: "#ffffff",
-                    borderColor: "#38bdf8",
-                    fontWeight: 900,
-                  }}
-                  title="Abrir chat en vivo con el comercio para coordinar y reclamar el premio"
-                >
-                  💬 Reclamar Premio (Chat Comercio)
-                </button>
-                <button
-                  type="button"
-                  className="btnTicketAction btnTicketPrint"
-                  onClick={() => window.print()}
-                >
-                  {ticketViewMode === "public" ? "🖨️ Imprimir Vista Pública" : "🖨️ Imprimir Tiquete Privado"}
-                </button>
-                <button
-                  type="button"
-                  className="btnTicketAction btnTicketClose"
-                  onClick={() => setShowTicketModal(false)}
-                >
-                  ✕ Cerrar
-                </button>
-              </div>
+              <button
+                type="button"
+                className="btnTicketAction btnTicketClose"
+                onClick={() => setShowTicketModal(false)}
+                aria-label="Cerrar tiquete"
+              >
+                ✕ Cerrar
+              </button>
             </div>
 
             <div className="ticketGanasteHeroBanner">
               ★ ¡GANASTE! · BOLETA GANADORA OFICIAL ADJUDICADA ★
             </div>
 
-            {/* BOTÓN PROMINENTE DE CHAT CON EL COMERCIO PARA RECLAMAR EL PREMIO */}
-            <div style={{ margin: "14px 0 10px", width: "100%" }}>
+            {/* PESTAÑAS DIFERENCIADAS: AJUSTES DE EMPRESARIO VS OPCIONES DE CLIENTE */}
+            <div className="ticketRoleSectionTabs" role="tablist" aria-label="Secciones diferenciadas del tiquete">
               <button
                 type="button"
-                className="btnTicketChatClaim"
-                onClick={() => {
-                  setShowTicketModal(false);
-                  setShowWinnerChatModal(true);
-                }}
-                style={{
-                  width: "100%",
-                  padding: "15px 22px",
-                  borderRadius: "14px",
-                  background: "linear-gradient(135deg, #007AFF 0%, #0284c7 100%)",
-                  color: "#ffffff",
-                  border: "none",
-                  fontSize: "16px",
-                  fontWeight: 900,
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "10px",
-                  boxShadow: "0 6px 20px rgba(0, 122, 255, 0.45)",
-                }}
-                title="Abrir chat en vivo con el comercio para coordinar y reclamar tu premio"
+                role="tab"
+                aria-selected={ticketActiveSection === "business"}
+                className={`ticketRoleTab ${ticketActiveSection === "business" ? "activeBusiness" : ""}`}
+                onClick={() => setTicketActiveSection("business")}
               >
-                <span>💬</span> Chatear con el Comercio para Reclamar Premio →
+                🏢 1. Ajustes del Empresario (Comercio)
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={ticketActiveSection === "client"}
+                className={`ticketRoleTab ${ticketActiveSection === "client" ? "activeClient" : ""}`}
+                onClick={() => setTicketActiveSection("client")}
+              >
+                🏆 2. Opciones del Cliente (Ganador)
               </button>
             </div>
 
-            <div className="ticketVoiceBar ticketVoiceAndSocialBar">
-              <button
-                type="button"
-                className="btnListenVoice"
-                onClick={() => {
-                  playWinnerVoice(winnerTicket.ticketNumber, false);
-                  setIsMuted(false);
-                }}
-                title="Escuchar locución oficial MP3"
-              >
-                🔊 Escuchar voz oficial
-              </button>
-              <button
-                type="button"
-                className="btnSocialCaptureFromTicket"
-                onClick={handleDirectShareWinner}
-                title="Compartir la captura oficial de la balotera con el número ganador"
-              >
-                📤 Compartir
-              </button>
-            </div>
+            {/* CONTENIDO SECCIÓN EMPRESARIO / COMERCIO */}
+            {ticketActiveSection === "business" && (
+              <div className="ticketSectionPanel businessSectionPanel">
+                <div className="ticketSectionHeader">
+                  <div className="ticketSectionHeaderLeft">
+                    <span className="ticketSectionBadge businessBadge">🏢 ÁREA DEL EMPRESARIO & COMERCIO</span>
+                    <p className="ticketSectionDesc">
+                      Controles oficiales para validar la identidad SARLAFT del ganador, expedir actas y coordinar entrega.
+                    </p>
+                  </div>
+                  <span className="ticketSectionRoleTag">Operador Verificado</span>
+                </div>
+
+                {/* 1. Selector de Privacidad del Tiquete */}
+                <div className="ticketBusinessPrivacySelector">
+                  <span className="ticketPrivacySelectorLabel">Modalidad de Visualización del Tiquete:</span>
+                  <div className="ticketModeSelector" role="tablist" aria-label="Privacidad del tiquete">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={ticketViewMode === "public"}
+                      className={`btnModeTab ${ticketViewMode === "public" ? "active" : ""}`}
+                      onClick={() => setTicketViewMode("public")}
+                    >
+                      🌐 Vista Pública (Habeas Data Ley 1581)
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={ticketViewMode === "private"}
+                      className={`btnModeTab ${ticketViewMode === "private" ? "active" : ""}`}
+                      onClick={() => setTicketViewMode("private")}
+                    >
+                      🔐 Expediente Privado SARLAFT (Cobro en Caja)
+                    </button>
+                  </div>
+                </div>
+
+                {/* 2. Grid de Acciones del Empresario */}
+                <div className="ticketActionButtonsGrid">
+                  <button
+                    type="button"
+                    className="btnTicketBiz btnBizChat"
+                    onClick={() => {
+                      setShowTicketModal(false);
+                      setShowWinnerChatModal(true);
+                    }}
+                    title="Abrir chat en vivo con el cliente para coordinar entrega o despacho"
+                  >
+                    <span>💬</span>
+                    <div>
+                      <strong>Coordinar Entrega con Ganador</strong>
+                      <small>Abrir chat directo con el cliente</small>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="btnTicketBiz btnBizPrint"
+                    onClick={() => window.print()}
+                    title="Imprimir acta o comprobante oficial para archivo"
+                  >
+                    <span>🖨️</span>
+                    <div>
+                      <strong>Imprimir Comprobante Oficial</strong>
+                      <small>{ticketViewMode === "public" ? "Vista pública" : "Expediente con cédula completa"}</small>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="btnTicketBiz btnBizSocial"
+                    onClick={handleDirectShareWinner}
+                    title="Generar imagen publicitaria oficial para redes del negocio"
+                  >
+                    <span>📤</span>
+                    <div>
+                      <strong>Exportar Captura Redes HD</strong>
+                      <small>Publicar en Instagram/WhatsApp</small>
+                    </div>
+                  </button>
+
+                  <Link
+                    href="/certificado-matematico"
+                    className="btnTicketBiz btnBizCert"
+                    style={{ textDecoration: "none" }}
+                    title="Abrir acta y certificado matemático oficial Coljuegos"
+                  >
+                    <span>📜</span>
+                    <div>
+                      <strong>Ver Certificado Matemático</strong>
+                      <small>Acta criptográfica Coljuegos</small>
+                    </div>
+                  </Link>
+                </div>
+              </div>
+            )}
+
+            {/* CONTENIDO SECCIÓN CLIENTE / GANADOR */}
+            {ticketActiveSection === "client" && (
+              <div className="ticketSectionPanel clientSectionPanel">
+                <div className="ticketSectionHeader">
+                  <div className="ticketSectionHeaderLeft">
+                    <span className="ticketSectionBadge clientBadge">🏆 ÁREA DEL GANADOR / CLIENTE</span>
+                    <p className="ticketSectionDesc">
+                      ¡Felicitaciones! Comunícate con la tienda oficial para coordinar el cobro o despacho de tu premio.
+                    </p>
+                  </div>
+                  <span className="ticketSectionRoleTag clientRoleTag">Comprador Adjudicado</span>
+                </div>
+
+                {/* Botón Principal Prominente para el Cliente */}
+                <button
+                  type="button"
+                  className="btnClientClaimPrimary"
+                  onClick={() => {
+                    setShowTicketModal(false);
+                    setShowWinnerChatModal(true);
+                  }}
+                  title="Abrir chat en vivo con el comercio para coordinar y reclamar tu premio"
+                >
+                  <span className="claimIcon">💬</span>
+                  <div className="claimTextGroup">
+                    <strong>Chatear con el Comercio para Reclamar Premio →</strong>
+                    <small>Coordinar entrega, envío y comprobante de adjudicación</small>
+                  </div>
+                </button>
+
+                {/* Acciones Secundarias del Cliente */}
+                <div className="ticketClientActionsRow">
+                  <button
+                    type="button"
+                    className="btnClientSubAction"
+                    onClick={() => {
+                      playWinnerVoice(winnerTicket.ticketNumber, false);
+                      setIsMuted(false);
+                    }}
+                    title="Escuchar locución oficial MP3"
+                  >
+                    🔊 Escuchar locución oficial
+                  </button>
+                  <button
+                    type="button"
+                    className="btnClientSubAction"
+                    onClick={handleDirectShareWinner}
+                    title="Compartir mi boleta ganadora con amigos o familiares"
+                  >
+                    📤 Compartir mi boleta
+                  </button>
+                  <button
+                    type="button"
+                    className="btnClientSubAction"
+                    onClick={() => window.print()}
+                    title="Imprimir o guardar como PDF"
+                  >
+                    🖨️ Imprimir / Guardar PDF
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* COMPROBANTE TÉRMICO CONFORME A LA NORMATIVA DE COLJUEGOS (LEY 643 DE 2001) */}
             <div className={`ticketThermalSlip ${ticketViewMode === "private" ? "slipPrivateMode" : ""}`} id="printableTicketSlip">
@@ -5171,7 +5260,7 @@ export default function LiveDrawDemoPage() {
                   </p>
                 </div>
 
-                {/* BOTÓN PROMINENTE DE CHAT DENTRO DEL COMPROBANTE PARA RECLAMAR */}
+                {/* BOTÓN DE ACCIÓN ADAPTATIVO DENTRO DEL COMPROBANTE (SEGÚN ROL) */}
                 <div style={{ margin: "16px 0 12px", textAlign: "center" }}>
                   <button
                     type="button"
@@ -5183,7 +5272,9 @@ export default function LiveDrawDemoPage() {
                       width: "100%",
                       padding: "13px 20px",
                       borderRadius: "12px",
-                      background: "linear-gradient(135deg, #007AFF 0%, #0284c7 100%)",
+                      background: isOperator
+                        ? "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)"
+                        : "linear-gradient(135deg, #10b981 0%, #059669 100%)",
                       color: "#ffffff",
                       border: "none",
                       fontSize: "14.5px",
@@ -5193,10 +5284,12 @@ export default function LiveDrawDemoPage() {
                       alignItems: "center",
                       justifyContent: "center",
                       gap: "8px",
-                      boxShadow: "0 4px 16px rgba(0, 122, 255, 0.35)",
+                      boxShadow: isOperator
+                        ? "0 4px 16px rgba(2, 132, 199, 0.35)"
+                        : "0 4px 16px rgba(16, 185, 129, 0.35)",
                     }}
                   >
-                    <span>💬</span> Chatear con el Comercio para Reclamar Este Premio
+                    <span>💬</span> {isOperator ? "Abrir Canal de Chat para Entrega Oficial de Premio" : "Chatear con el Comercio para Reclamar Este Premio"}
                   </button>
                 </div>
 
