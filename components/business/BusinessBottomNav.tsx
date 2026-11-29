@@ -75,7 +75,16 @@ const ITEMS: Array<{ key: BusinessNavKey; label: string; href: string }> = [
 
 export default function BusinessBottomNav({ activeKey }: Props) {
   return (
-    <nav
+    <>
+      <style>{`
+        @media (min-width: 1024px) {
+          .business-bottom-nav,
+          nav.business-bottom-nav {
+            display: none !important;
+          }
+        }
+      `}</style>
+      <nav
       className="business-bottom-nav"
       aria-label="Navegación empresarial"
       style={{
@@ -148,5 +157,6 @@ export default function BusinessBottomNav({ activeKey }: Props) {
         );
       })}
     </nav>
+    </>
   );
 }

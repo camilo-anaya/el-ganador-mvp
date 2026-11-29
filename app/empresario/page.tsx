@@ -1062,7 +1062,7 @@ function PanelEmpresarioContent() {
 
       <div className="desktop-workspace-grid" style={{ width: '100%', maxWidth: '100%', margin: 0, padding: 0, boxSizing: 'border-box' }}>
         <BusinessSidebar activeKey={activeTab} />
-        <main className="app-scroll-canvas business-scroll-safe-area" style={{ width: '100%', maxWidth: '100%', paddingLeft: 0, paddingRight: 0, margin: 0, boxSizing: 'border-box' }}>
+        <main className="app-scroll-canvas business-scroll-safe-area" style={{ width: '100%', maxWidth: '100%', paddingLeft: 0, paddingRight: 0, paddingBottom: '140px', margin: 0, boxSizing: 'border-box' }}>
           {/* AVISO DE ESTADO KYB */}
           {!kybApproved && (
             <div
@@ -1693,6 +1693,7 @@ function PanelEmpresarioContent() {
                       fontSize: '14.5px',
                       cursor: 'pointer',
                       boxShadow: '0 6px 18px rgba(0, 122, 255, 0.35)',
+                      marginBottom: '32px',
                     }}
                   >
                     {bioSaved ? '✅ Biografía y Redes Actualizadas en Vitrina' : '💾 Guardar Perfil Empresarial'}
@@ -3903,6 +3904,8 @@ Atentamente, [Nombre y Teléfono]."`}
             </section>
           )}
 
+          {/* Espaciador de seguridad inferior para asegurar que ningún botón quede cortado */}
+          <div style={{ height: '120px', width: '100%', flexShrink: 0 }} aria-hidden="true" />
         </main>
       </div>
 

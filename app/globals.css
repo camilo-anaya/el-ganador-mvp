@@ -15906,7 +15906,9 @@ html {
   }
 
   /* Ocultar la barra inferior móvil en pantallas grandes */
-  .native-bottom-tabbar {
+  .native-bottom-tabbar,
+  .business-bottom-nav,
+  nav.business-bottom-nav {
     display: none !important;
   }
 
@@ -18872,7 +18874,9 @@ div[class*='grid-scroll'] {
   }
 
   /* Ocultar barra inferior móvil en PC */
-  .native-bottom-tabbar {
+  .native-bottom-tabbar,
+  .business-bottom-nav,
+  nav.business-bottom-nav {
     display: none !important;
   }
 }
@@ -22961,7 +22965,7 @@ html[data-theme='dark'] .marketplace-legal-footer,
 
 /* Espaciado nativo seguro para el panel empresarial */
 .business-scroll-safe-area {
-  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+  padding-bottom: calc(140px + env(safe-area-inset-bottom, 0px)) !important;
   box-sizing: border-box !important;
 }
 
