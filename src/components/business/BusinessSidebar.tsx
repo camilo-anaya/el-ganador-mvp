@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { performLogout } from '@/lib/logout';
 import { useTheme } from '@/context/ThemeContext';
 
-export type BusinessNavKey = 'marketplace' | 'perfil' | 'estados' | 'rifas' | 'publicidad' | 'crm' | 'kyb' | 'legal' | 'envivo';
+export type BusinessNavKey = 'marketplace' | 'perfil' | 'estados' | 'rifas' | 'publicidad' | 'crm' | 'kyb' | 'legal' | 'matematico' | 'envivo';
 
 export const BUSINESS_NAV_ITEMS: Array<{ key: BusinessNavKey; label: string; href: string; icon: string }> = [
   { key: 'marketplace', label: 'Marketplace (Vitrina)', href: '/', icon: '🏛️' },
@@ -18,6 +18,7 @@ export const BUSINESS_NAV_ITEMS: Array<{ key: BusinessNavKey; label: string; hre
   { key: 'crm', label: 'CRM Compradores', href: '/empresario?tab=crm', icon: '👥' },
   { key: 'kyb', label: 'Validación KYB', href: '/empresario?tab=kyb', icon: '🏢' },
   { key: 'legal', label: 'Marco Legal & Coljuegos', href: '/empresario/marco-legal', icon: '📜' },
+  { key: 'matematico', label: 'Certificado Matemático', href: '/certificado-matematico', icon: '📐' },
   { key: 'envivo', label: 'Sorteo en Vivo', href: '/sorteo-en-vivo', icon: '🎱' },
 ];
 
