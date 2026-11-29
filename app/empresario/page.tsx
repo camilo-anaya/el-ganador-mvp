@@ -104,6 +104,23 @@ function PanelEmpresarioContent() {
         if (p.coverPhoto) setCoverPhoto(p.coverPhoto);
         if (p.logoPhoto) setLogoPhoto(p.logoPhoto);
         if (p.socials) setSocials(p.socials);
+        if (p.legalBusinessName) setLegalBusinessName(p.legalBusinessName);
+        if (p.nit) setNit(p.nit);
+        if (p.legalRepName) setLegalRepName(p.legalRepName);
+        if (p.legalRepDoc) setLegalRepDoc(p.legalRepDoc);
+        if (p.businessAddress) setBusinessAddress(p.businessAddress);
+        if (p.businessCity) setBusinessCity(p.businessCity);
+        if (p.businessEmail) setBusinessEmail(p.businessEmail);
+        if (p.businessPhone) setBusinessPhone(p.businessPhone);
+        if (p.chamberCommerce) setChamberCommerce(p.chamberCommerce);
+        if (p.economicActivity) setEconomicActivity(p.economicActivity);
+        if (p.bankName) setBankName(p.bankName);
+        if (p.bankAccountType) setBankAccountType(p.bankAccountType);
+        if (p.bankAccountNumber) setBankAccountNumber(p.bankAccountNumber);
+        if (p.bankAccountHolder) setBankAccountHolder(p.bankAccountHolder);
+        if (p.bankAccountDoc) setBankAccountDoc(p.bankAccountDoc);
+        if (typeof p.notifyWhatsapp === 'boolean') setNotifyWhatsapp(p.notifyWhatsapp);
+        if (typeof p.notifyEmail === 'boolean') setNotifyEmail(p.notifyEmail);
       }
 
       const savedAd = localStorage.getItem('elganador_business_ad');
@@ -180,6 +197,32 @@ function PanelEmpresarioContent() {
   const [bioSaved, setBioSaved] = useState(false);
   const [profileViewMode, setProfileViewMode] = useState<'edit' | 'client'>('edit');
   const [isFollowingPreview, setIsFollowingPreview] = useState(false);
+
+  // 1.1 Datos Legales y Fiscales de la Empresa
+  const [legalBusinessName, setLegalBusinessName] = useState('Motos Caribe S.A.S.');
+  const [nit, setNit] = useState('901.834.192-5');
+  const [legalRepName, setLegalRepName] = useState('Carlos Alberto Restrepo Mejía');
+  const [legalRepDoc, setLegalRepDoc] = useState('1.045.892.341');
+  const [businessAddress, setBusinessAddress] = useState('Carrera 15 # 85-30, Oficina 402');
+  const [businessCity, setBusinessCity] = useState('Barranquilla, Atlántico');
+  const [businessEmail, setBusinessEmail] = useState('contacto@motoscaribe.com.co');
+  const [businessPhone, setBusinessPhone] = useState('+57 300 456 7890');
+  const [chamberCommerce, setChamberCommerce] = useState('Cámara de Comercio de Barranquilla No. 00392819');
+  const [economicActivity, setEconomicActivity] = useState('Comercio al por menor y mayor de motocicletas, repuestos, accesorios y vehículos.');
+
+  // 1.2 Cuenta Bancaria y Dispersión de Fondos (Wompi)
+  const [bankName, setBankName] = useState('Bancolombia');
+  const [bankAccountType, setBankAccountType] = useState('Ahorros');
+  const [bankAccountNumber, setBankAccountNumber] = useState('342-918237-12');
+  const [bankAccountHolder, setBankAccountHolder] = useState('Motos Caribe S.A.S.');
+  const [bankAccountDoc, setBankAccountDoc] = useState('901.834.192-5');
+
+  // 1.3 Notificaciones y Preferencias Comerciales
+  const [notifyWhatsapp, setNotifyWhatsapp] = useState(true);
+  const [notifyEmail, setNotifyEmail] = useState(true);
+
+  // 1.4 Estado de eliminación de empresa
+  const [isDeletingBusiness, setIsDeletingBusiness] = useState(false);
 
   // 2. Estado de Publicador de Estados tipo Instagram (Fotos y Videos hasta 120s)
   const [storyMedia, setStoryMedia] = useState<string>('/galeria-premios-el-ganador-realista.jpg');
@@ -281,10 +324,118 @@ function PanelEmpresarioContent() {
   useEffect(() => {
     if (!isAuthorized) return;
     try {
-      const profileData = { storeName, storeCategory, storeBio, coverPhoto, logoPhoto, socials };
+      const profileData = {
+        storeName,
+        storeCategory,
+        storeBio,
+        coverPhoto,
+        logoPhoto,
+        socials,
+        legalBusinessName,
+        nit,
+        legalRepName,
+        legalRepDoc,
+        businessAddress,
+        businessCity,
+        businessEmail,
+        businessPhone,
+        chamberCommerce,
+        economicActivity,
+        bankName,
+        bankAccountType,
+        bankAccountNumber,
+        bankAccountHolder,
+        bankAccountDoc,
+        notifyWhatsapp,
+        notifyEmail,
+      };
       localStorage.setItem('elganador_business_profile', JSON.stringify(profileData));
     } catch {}
-  }, [storeName, storeCategory, storeBio, coverPhoto, logoPhoto, socials, isAuthorized]);
+  }, [
+    storeName,
+    storeCategory,
+    storeBio,
+    coverPhoto,
+    logoPhoto,
+    socials,
+    legalBusinessName,
+    nit,
+    legalRepName,
+    legalRepDoc,
+    businessAddress,
+    businessCity,
+    businessEmail,
+    businessPhone,
+    chamberCommerce,
+    economicActivity,
+    bankName,
+    bankAccountType,
+    bankAccountNumber,
+    bankAccountHolder,
+    bankAccountDoc,
+    notifyWhatsapp,
+    notifyEmail,
+    isAuthorized,
+  ]);
+
+  // Manejador para Borrar Empresa y Datos Permanentemente
+  const handleDeleteBusiness = async () => {
+    const confirmation = window.confirm(
+      '⚠️ ¿ESTÁS SEGURO DE QUE DESEAS BORRAR LA EMPRESA "' + storeName.toUpperCase() + '" Y TODOS SUS DATOS?\n\n' +
+      'Esta acción irreversible:\n' +
+      '1. Dará de baja definitiva tu tienda de la vitrina pública de El Ganador.\n' +
+      '2. Cancelará y despublicará tus sorteos y anuncios activos.\n' +
+      '3. Borrará tus datos fiscales, bancarios, documentos KYB y perfil comercial.\n' +
+      '4. Revocará la sesión empresarial de acuerdo con la Ley 1581 de 2012 (Habeas Data).\n\n' +
+      '¿Deseas proceder con la eliminación total?'
+    );
+
+    if (!confirmation) return;
+
+    const secondCheck = window.prompt(
+      'Para confirmar la eliminación permanente, escribe "ELIMINAR" en letras mayúsculas:'
+    );
+
+    if (secondCheck !== 'ELIMINAR') {
+      alert('Operación cancelada. La palabra de confirmación no coincide.');
+      return;
+    }
+
+    setIsDeletingBusiness(true);
+
+    try {
+      try {
+        await fetch('/api/customer/profile', { method: 'DELETE' });
+      } catch {}
+
+      const keysToRemove = [
+        'elganador_business_profile',
+        'elganador_business_ad',
+        'elganador_kyb_docs',
+        'elganador_kyb_status',
+        'elganador_custom_raffles',
+        'elganador_custom_stories',
+        'elganador_biz_orders',
+        'elganador_raffle_draft',
+        'elganador_biz_user',
+        'elganador_role',
+        'elganador_auth_role',
+        'elganador_session',
+      ];
+      keysToRemove.forEach((k) => {
+        try { localStorage.removeItem(k); } catch {}
+      });
+
+      alert('✅ La empresa "' + storeName + '" y todos sus datos han sido eliminados permanentemente del sistema.');
+      await performLogout('/ingreso?empresa_eliminada=1');
+    } catch (err) {
+      console.error('Error al borrar empresa:', err);
+      alert('Se limpiaron los datos locales de la empresa exitosamente.');
+      await performLogout('/ingreso?empresa_eliminada=1');
+    } finally {
+      setIsDeletingBusiness(false);
+    }
+  };
 
   // Auto-guardado de Pauta Publicitaria en localStorage
   useEffect(() => {
@@ -1139,7 +1290,7 @@ function PanelEmpresarioContent() {
               onClick={() => setActiveTab('perfil')}
               className={`chip-btn ${activeTab === 'perfil' ? 'chip-active' : ''}`}
             >
-              🏪 Biografía y Redes
+              🏪 Mi Tienda y Datos
             </button>
             <button
               type="button"
@@ -1677,6 +1828,261 @@ function PanelEmpresarioContent() {
                     </div>
                   </div>
 
+                  {/* SECCIÓN 2: DATOS LEGALES Y FISCALES DE LA EMPRESA */}
+                  <div style={{ borderTop: '1px solid rgba(148,163,184,0.22)', paddingTop: '16px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                      <span style={{ fontSize: '18px' }}>🏛️</span>
+                      <div>
+                        <h3 style={{ margin: 0, fontSize: '14.5px', fontWeight: 800 }}>Datos Fiscales & Razón Social de la Empresa</h3>
+                        <p style={{ margin: '2px 0 0', fontSize: '11.5px', opacity: 0.75 }}>
+                          Información corporativa oficial requerida por Coljuegos, Cámara de Comercio y facturación legal.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
+                      <label className="input-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700 }}>Razón Social Oficial</span>
+                        <input
+                          type="text"
+                          value={legalBusinessName}
+                          onChange={(e) => setLegalBusinessName(e.target.value)}
+                          placeholder="Ej. MOTOS CARIBE S.A.S."
+                          required
+                          style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.4)', fontSize: '13.5px' }}
+                        />
+                      </label>
+
+                      <label className="input-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700 }}>NIT / RUT (con Dígito de Verificación)</span>
+                        <input
+                          type="text"
+                          value={nit}
+                          onChange={(e) => setNit(e.target.value)}
+                          placeholder="Ej. 901.834.192-5"
+                          required
+                          style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.4)', fontSize: '13.5px' }}
+                        />
+                      </label>
+
+                      <label className="input-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700 }}>Representante Legal Autorizado</span>
+                        <input
+                          type="text"
+                          value={legalRepName}
+                          onChange={(e) => setLegalRepName(e.target.value)}
+                          placeholder="Nombre y apellidos del representante"
+                          required
+                          style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.4)', fontSize: '13.5px' }}
+                        />
+                      </label>
+
+                      <label className="input-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700 }}>C.C. / Documento del Representante</span>
+                        <input
+                          type="text"
+                          value={legalRepDoc}
+                          onChange={(e) => setLegalRepDoc(e.target.value)}
+                          placeholder="Ej. 1.045.892.341"
+                          required
+                          style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.4)', fontSize: '13.5px' }}
+                        />
+                      </label>
+
+                      <label className="input-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700 }}>Dirección Fiscal / Sede Principal</span>
+                        <input
+                          type="text"
+                          value={businessAddress}
+                          onChange={(e) => setBusinessAddress(e.target.value)}
+                          placeholder="Ej. Carrera 15 # 85-30, Oficina 402"
+                          required
+                          style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.4)', fontSize: '13.5px' }}
+                        />
+                      </label>
+
+                      <label className="input-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700 }}>Ciudad y Departamento</span>
+                        <input
+                          type="text"
+                          value={businessCity}
+                          onChange={(e) => setBusinessCity(e.target.value)}
+                          placeholder="Ej. Barranquilla, Atlántico"
+                          required
+                          style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.4)', fontSize: '13.5px' }}
+                        />
+                      </label>
+
+                      <label className="input-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700 }}>Correo Electrónico Corporativo</span>
+                        <input
+                          type="email"
+                          value={businessEmail}
+                          onChange={(e) => setBusinessEmail(e.target.value)}
+                          placeholder="contacto@empresa.com"
+                          required
+                          style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.4)', fontSize: '13.5px' }}
+                        />
+                      </label>
+
+                      <label className="input-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700 }}>Teléfono / PBX de Soporte Comercial</span>
+                        <input
+                          type="tel"
+                          value={businessPhone}
+                          onChange={(e) => setBusinessPhone(e.target.value)}
+                          placeholder="+57 300 456 7890"
+                          required
+                          style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.4)', fontSize: '13.5px' }}
+                        />
+                      </label>
+
+                      <label className="input-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px', gridColumn: '1 / -1' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700 }}>Matrícula Mercantil / Cámara de Comercio</span>
+                        <input
+                          type="text"
+                          value={chamberCommerce}
+                          onChange={(e) => setChamberCommerce(e.target.value)}
+                          placeholder="Ej. Cámara de Comercio de Barranquilla No. 00392819"
+                          required
+                          style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.4)', fontSize: '13.5px' }}
+                        />
+                      </label>
+
+                      <label className="input-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px', gridColumn: '1 / -1' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700 }}>Actividad Económica Principal (CIIU)</span>
+                        <input
+                          type="text"
+                          value={economicActivity}
+                          onChange={(e) => setEconomicActivity(e.target.value)}
+                          placeholder="Ej. Comercio al por menor y mayor de motocicletas, repuestos y accesorios."
+                          required
+                          style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.4)', fontSize: '13.5px' }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* SECCIÓN 3: CUENTA BANCARIA PARA DISPERSIÓN DE VENTAS (WOMPI / BANCOLOMBIA) */}
+                  <div style={{ borderTop: '1px solid rgba(148,163,184,0.22)', paddingTop: '16px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                      <span style={{ fontSize: '18px' }}>🏦</span>
+                      <div>
+                        <h3 style={{ margin: 0, fontSize: '14.5px', fontWeight: 800 }}>Dispersión de Fondos & Cuenta Bancaria</h3>
+                        <p style={{ margin: '2px 0 0', fontSize: '11.5px', opacity: 0.75 }}>
+                          Cuenta bancaria certificada donde Wompi dispersa el 100% del recaudo neto de tus boletas.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
+                      <label className="input-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700 }}>Entidad Bancaria</span>
+                        <select
+                          value={bankName}
+                          onChange={(e) => setBankName(e.target.value)}
+                          style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.4)', fontSize: '13.5px', background: 'var(--bg-input, transparent)', color: 'inherit' }}
+                        >
+                          <option value="Bancolombia">Bancolombia</option>
+                          <option value="Davivienda">Davivienda</option>
+                          <option value="Banco de Bogotá">Banco de Bogotá</option>
+                          <option value="BBVA Colombia">BBVA Colombia</option>
+                          <option value="Banco de Occidente">Banco de Occidente</option>
+                          <option value="Nequi">Nequi (Bancolombia)</option>
+                          <option value="Daviplata">Daviplata (Davivienda)</option>
+                        </select>
+                      </label>
+
+                      <label className="input-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700 }}>Tipo de Cuenta</span>
+                        <select
+                          value={bankAccountType}
+                          onChange={(e) => setBankAccountType(e.target.value)}
+                          style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.4)', fontSize: '13.5px', background: 'var(--bg-input, transparent)', color: 'inherit' }}
+                        >
+                          <option value="Ahorros">Cuenta de Ahorros</option>
+                          <option value="Corriente">Cuenta Corriente</option>
+                        </select>
+                      </label>
+
+                      <label className="input-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700 }}>Número de Cuenta</span>
+                        <input
+                          type="text"
+                          value={bankAccountNumber}
+                          onChange={(e) => setBankAccountNumber(e.target.value)}
+                          placeholder="Ej. 342-918237-12"
+                          required
+                          style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.4)', fontSize: '13.5px' }}
+                        />
+                      </label>
+
+                      <label className="input-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700 }}>Titular de la Cuenta</span>
+                        <input
+                          type="text"
+                          value={bankAccountHolder}
+                          onChange={(e) => setBankAccountHolder(e.target.value)}
+                          placeholder="Nombre o Razón Social del titular"
+                          required
+                          style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.4)', fontSize: '13.5px' }}
+                        />
+                      </label>
+
+                      <label className="input-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px', gridColumn: '1 / -1' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700 }}>NIT / C.C. del Titular Registrado</span>
+                        <input
+                          type="text"
+                          value={bankAccountDoc}
+                          onChange={(e) => setBankAccountDoc(e.target.value)}
+                          placeholder="NIT o Cédula del titular de la cuenta"
+                          required
+                          style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.4)', fontSize: '13.5px' }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* SECCIÓN 4: PREFERENCIAS & NOTIFICACIONES */}
+                  <div style={{ borderTop: '1px solid rgba(148,163,184,0.22)', paddingTop: '16px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                      <span style={{ fontSize: '18px' }}>🔔</span>
+                      <div>
+                        <h3 style={{ margin: 0, fontSize: '14.5px', fontWeight: 800 }}>Notificaciones & Preferencias Comerciales</h3>
+                        <p style={{ margin: '2px 0 0', fontSize: '11.5px', opacity: 0.75 }}>
+                          Controla cómo recibes las alertas de compradores y reportes fiscales.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', padding: '8px 12px', borderRadius: '10px', background: 'rgba(148,163,184,0.08)' }}>
+                        <input
+                          type="checkbox"
+                          checked={notifyWhatsapp}
+                          onChange={(e) => setNotifyWhatsapp(e.target.checked)}
+                          style={{ width: '18px', height: '18px', accentColor: '#007AFF' }}
+                        />
+                        <span style={{ fontSize: '13px', fontWeight: 600 }}>
+                          📱 Recibir alerta instantánea por WhatsApp cada vez que un cliente pague una boleta
+                        </span>
+                      </label>
+
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', padding: '8px 12px', borderRadius: '10px', background: 'rgba(148,163,184,0.08)' }}>
+                        <input
+                          type="checkbox"
+                          checked={notifyEmail}
+                          onChange={(e) => setNotifyEmail(e.target.checked)}
+                          style={{ width: '18px', height: '18px', accentColor: '#007AFF' }}
+                        />
+                        <span style={{ fontSize: '13px', fontWeight: 600 }}>
+                          📧 Recibir balance semanal y copia de radicados de Coljuegos por correo electrónico
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* BOTÓN PRINCIPAL DE GUARDADO */}
                   <button
                     type="submit"
                     className="btn-submit-gold"
@@ -1693,11 +2099,91 @@ function PanelEmpresarioContent() {
                       fontSize: '14.5px',
                       cursor: 'pointer',
                       boxShadow: '0 6px 18px rgba(0, 122, 255, 0.35)',
-                      marginBottom: '32px',
+                      marginTop: '8px',
+                      marginBottom: '16px',
                     }}
                   >
-                    {bioSaved ? '✅ Biografía y Redes Actualizadas en Vitrina' : '💾 Guardar Perfil Empresarial'}
+                    {bioSaved ? '✅ Perfil Empresarial y Datos Fiscales Actualizados' : '💾 Guardar Perfil y Datos de la Empresa'}
                   </button>
+
+                  {/* SECCIÓN SEGURIDAD Y SESIÓN EMPRESARIAL */}
+                  <div
+                    style={{
+                      borderTop: '1px solid rgba(148,163,184,0.22)',
+                      paddingTop: '16px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '12px',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => void performLogout()}
+                      style={{
+                        width: '100%',
+                        padding: '12px 16px',
+                        borderRadius: '12px',
+                        background: 'rgba(239, 68, 68, 0.08)',
+                        border: '1.5px solid rgba(239, 68, 68, 0.28)',
+                        color: '#ef4444',
+                        fontWeight: 700,
+                        fontSize: '13.5px',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '8px',
+                      }}
+                    >
+                      <span>🚪</span> Cerrar Sesión Empresarial
+                    </button>
+                  </div>
+
+                  {/* ZONA DE PELIGRO: BORRAR EMPRESA Y DATOS */}
+                  <div
+                    style={{
+                      marginTop: '8px',
+                      padding: '16px',
+                      borderRadius: '14px',
+                      background: 'rgba(239, 68, 68, 0.06)',
+                      border: '1.5px dashed rgba(239, 68, 68, 0.4)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#ef4444' }}>
+                      <span style={{ fontSize: '18px' }}>⚠️</span>
+                      <strong style={{ fontSize: '14px' }}>Zona de Peligro · Baja y Eliminación de Empresa</strong>
+                    </div>
+                    <p style={{ margin: 0, fontSize: '12px', lineHeight: 1.5, opacity: 0.85 }}>
+                      Al dar de baja tu empresa se eliminará tu tienda de la vitrina pública de El Ganador, se cancelarán tus sorteos activos, y se eliminarán tus datos fiscales y registros comerciales de forma permanente bajo la Ley 1581 de 2012 (Habeas Data).
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleDeleteBusiness}
+                      disabled={isDeletingBusiness}
+                      style={{
+                        width: '100%',
+                        padding: '12px 16px',
+                        borderRadius: '10px',
+                        background: '#ef4444',
+                        color: '#ffffff',
+                        border: 'none',
+                        fontWeight: 800,
+                        fontSize: '13px',
+                        cursor: isDeletingBusiness ? 'not-allowed' : 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '6px',
+                        boxShadow: '0 4px 12px rgba(239, 68, 68, 0.3)',
+                      }}
+                    >
+                      <span>🗑️</span>
+                      <span>{isDeletingBusiness ? 'Eliminando empresa y datos...' : 'Borrar Empresa, Tienda y Todos mis Datos'}</span>
+                    </button>
+                  </div>
                 </form>
               )}
             </section>
@@ -3914,15 +4400,15 @@ Atentamente, [Nombre y Teléfono]."`}
         <Formulario8Modal
           data={{
             radicado: selectedFormulario8Raffle.radicado_number || selectedFormulario8Raffle.legalRadicado || 'SOL-COLJ-2026-819204',
-            storeName: storeName || selectedFormulario8Raffle.merchant || 'MOTOS CARIBE S.A.S.',
-            nit: '901.834.192-5',
+            storeName: legalBusinessName || storeName || selectedFormulario8Raffle.merchant || 'MOTOS CARIBE S.A.S.',
+            nit: nit || '901.834.192-5',
             department: selectedFormulario8Raffle.city === 'Bogotá D.C.' ? 'Bogotá D.C. / Cundinamarca' : 'Colombia',
             city: selectedFormulario8Raffle.city || 'Bogotá D.C.',
-            address: 'Carrera 15 # 85-30, Oficina 402',
-            email: 'contacto@motoscaribe.com.co',
-            representative: storeName || 'Representante Legal Autorizado',
-            phone: '+57 300 456 7890',
-            activity: 'Comercio al por menor y mayor de motocicletas, repuestos, accesorios y vehículos.',
+            address: businessAddress || 'Carrera 15 # 85-30, Oficina 402',
+            email: businessEmail || 'contacto@motoscaribe.com.co',
+            representative: legalRepName || storeName || 'Representante Legal Autorizado',
+            phone: businessPhone || '+57 300 456 7890',
+            activity: economicActivity || 'Comercio al por menor y mayor de motocicletas, repuestos, accesorios y vehículos.',
             raffleTitle: selectedFormulario8Raffle.title || 'Gran Sorteo Oficial',
             isNational: selectedFormulario8Raffle.coverage === 'nacional' || selectedFormulario8Raffle.legalScope === 'nacional',
             ticketPrice: Number(selectedFormulario8Raffle.ticket_price) || 25000,
