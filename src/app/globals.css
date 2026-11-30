@@ -23221,3 +23221,91 @@ html[data-theme='dark'] .profile-card-premium {
 .profile-btn-action:hover {
   opacity: 0.94 !important;
 }
+
+/* =========================================================
+   PÁGINA OFICIAL DE AUDITORÍA MATEMÁTICA Y CRIPTOGRÁFICA
+   Diseño institucional blindado, sin franja superior blanca
+   y con márgenes, padding y organización impecable
+   ========================================================= */
+.cert-audit-view,
+html[data-theme='light'] .cert-audit-view,
+[data-theme='light'] .cert-audit-view,
+[data-theme='light'] .cert-audit-view .desktop-workspace-grid,
+[data-theme='light'] .cert-audit-view .app-scroll-canvas {
+  background: #070a12 !important;
+  background-color: #070a12 !important;
+  color: #ffffff !important;
+}
+
+.cert-audit-topbar {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 100 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 12px 20px !important;
+  background: #080d1a !important;
+  background-color: #080d1a !important;
+  border-bottom: 2px solid #d4af37 !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6) !important;
+  color: #ffffff !important;
+  box-sizing: border-box !important;
+}
+
+@media (max-width: 768px) {
+  .cert-audit-topbar {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 10px) !important;
+    padding-bottom: 10px !important;
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+    min-height: calc(env(safe-area-inset-top, 0px) + 54px) !important;
+  }
+}
+
+.cert-audit-container {
+  width: 100% !important;
+  max-width: 900px !important;
+  margin: 0 auto !important;
+  padding: 24px 20px 140px 20px !important;
+  box-sizing: border-box !important;
+}
+
+@media (max-width: 768px) {
+  .cert-audit-container {
+    padding: 16px 14px 140px 14px !important;
+  }
+}
+
+.cert-audit-card {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  border-radius: 18px !important;
+  padding: 24px 22px !important;
+  margin-bottom: 20px !important;
+  border: 1.5px solid rgba(212, 175, 55, 0.35) !important;
+  background: linear-gradient(145deg, #0d1527 0%, #060b14 100%) !important;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.5) !important;
+  color: #ffffff !important;
+}
+
+@media (max-width: 768px) {
+  .cert-audit-card {
+    padding: 18px 16px !important;
+    border-radius: 16px !important;
+    margin-bottom: 16px !important;
+  }
+}
+
+.cert-audit-card h1,
+.cert-audit-card h2,
+.cert-audit-card h3 {
+  letter-spacing: -0.2px !important;
+  color: #ffffff !important;
+}
+
+.cert-audit-card p,
+.cert-audit-card li {
+  color: #cbd5e1 !important;
+  line-height: 1.6 !important;
+}
