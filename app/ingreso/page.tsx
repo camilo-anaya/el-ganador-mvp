@@ -395,38 +395,25 @@ function IngresoContent() {
   const handleGoogleAuth = async (targetRole: Role) => {
     setAuthBusy(true);
     setAuthError("");
-    setAuthSuccess("");
+    setAuthSuccess("Conectando con Google...");
     try {
-      const email = targetRole === "business"
-        ? (pcEmail && pcEmail.includes("@") && pcEmail !== "admin@tiendaxyz.com" ? pcEmail : "empresa.aliada@gmail.com")
-        : (pcEmail && pcEmail.includes("@") && pcEmail !== "cliente@elganador.com" ? pcEmail : "usuario.ganador@gmail.com");
-      const name = targetRole === "business"
-        ? (pcName && pcName !== "Tienda XYZ" ? pcName : "Comercio Aliado Google")
-        : (pcName && pcName !== "Alejandro Morales" ? pcName : "Usuario Verificado Google");
-
-      const res = await fetch("/api/auth/google", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          role: targetRole,
-          email,
-          name,
-          businessName: name,
-        })
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "No se pudo conectar con Google.");
-
-      setAuthSuccess(`✓ ¡Sesión iniciada con Google! Entrando como ${name}...`);
       localStorage.setItem("el_ganador_role", targetRole);
 
-      setTimeout(() => {
-        window.location.href = targetRole === "business" ? "/admin" : "/";
-      }, 600);
+      // Inicia OAuth oficial con Google vía Supabase
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback?role=${targetRole}`
+        }
+      });
+
+      if (error) throw error;
+      if (data?.url) {
+        window.location.href = data.url;
+      }
     } catch (err: any) {
-      setAuthError(err.message || "Error al autenticar con Google.");
-    } finally {
+      console.error("Error al iniciar con Google:", err);
+      setAuthError(err.message || "Error al conectar con Google.");
       setAuthBusy(false);
     }
   };
