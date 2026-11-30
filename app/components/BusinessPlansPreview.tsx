@@ -1,7 +1,7 @@
 import { describeCartons, describeRaffleCapacity, plans } from "../../lib/plans";
 import RaffleTerritoryNotice from "./RaffleTerritoryNotice";
 
-const planIds = ["basico", "pro", "premium", "empresarial"] as const;
+const planIds = ["basico", "pro", "empresarial"] as const;
 const money = (value: number) => new Intl.NumberFormat("es-CO", {
   style: "currency",
   currency: "COP",
@@ -57,7 +57,7 @@ export default function BusinessPlansPreview() {
           <h2 id="publicBusinessPlansHeading">Elige cómo hacer crecer tu local</h2>
           <p>Compara precios, capacidad y herramientas. Selecciona un plan para continuar con el registro de tu negocio.</p>
         </div>
-        <span className="businessPricingBadge">4 planes pagos · valores en COP</span>
+        <span className="businessPricingBadge">3 planes pagos · valores en COP</span>
       </header>
 
       <div className="businessTrialCard">
@@ -118,7 +118,7 @@ export default function BusinessPlansPreview() {
           <h3 id="publicDrawToolsHeading">Balotas digitales y ruleta giratoria estilo carrusel.</h3>
           <p>Dos maneras de vivir el sorteo: balotas para rifas numeradas y una ruleta visual, personalizable para grupos de 10, 20, 30, 40 o 50 participantes.</p>
           <div className="businessTechModes"><span><LotteryBallIcon gradientId="business-ball-mode" /> Sorteo con balotas</span><span><PrizeWheelIcon /> Ruleta personalizable</span></div>
-          <small>Incluido en Premium con {plans.premium.liveDrawTools?.annualQuota} usos al año y Empresarial con {plans.empresarial.liveDrawTools?.annualQuota} usos al año.</small>
+          <small>Incluido en Pro con {plans.pro.liveDrawTools?.annualQuota} usos al año y Empresarial con {plans.empresarial.liveDrawTools?.annualQuota} usos al año.</small>
         </div>
         <a className="businessTechLink" href="/sorteo-en-vivo">Ver la demo <span aria-hidden="true">↗</span></a>
         <p className="businessTechDisclosure">La demo muestra la experiencia visual; el motor verificable para sorteos reales aún requiere integración y validaciones.</p>

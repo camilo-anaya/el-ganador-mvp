@@ -17,19 +17,22 @@ export const plans = {
     rouletteDrawsPerYear: null,
     liveDrawTools: null,
     demoOnly: true,
-    features: ["Acceso limitado al panel de demostración", "Perfil de prueba; sin publicación ni ventas de rifas reales"],
+    features: [
+      "Acceso limitado al panel de demostración",
+      "Perfil de prueba; sin publicación ni ventas de rifas reales",
+    ],
   },
   basico: {
     name: "Básico",
-    tagline: "Abre tu tienda y mantén hasta tres rifas publicadas.",
-    rafflesPerMonth: null,
-    rafflesPerYear: null,
-    maxSimultaneousRaffles: 3,
-    cartonSizes: [100, 100, 100],
+    tagline: "Abre tu tienda y realiza hasta 5 rifas legales al año.",
+    rafflesPerMonth: 1,
+    rafflesPerYear: 5,
+    maxSimultaneousRaffles: 1,
+    cartonSizes: [100],
     maxTicketsPerDraw: 100,
     maxRaffleGain: 3_500_000,
     commissionPercent: 10,
-    subscriptionPrice: 60_000,
+    subscriptionPrice: 39_000,
     subscriptionPeriod: "al mes",
     panelAccess: "Básico",
     businessProfile: true,
@@ -37,73 +40,68 @@ export const plans = {
     rouletteDrawsPerYear: null,
     liveDrawTools: null,
     demoOnly: false,
-    features: [],
+    features: [
+      "Hasta 5 rifas al año (1 activa a la vez)",
+      "Sorteos vinculados a Loterías Oficiales de Colombia",
+      "Generador de solicitud para radicación local",
+    ],
   },
   pro: {
     name: "Pro",
-    tagline: "Gestiona hasta cinco rifas publicadas y fideliza clientes.",
-    rafflesPerMonth: null,
-    rafflesPerYear: null,
-    maxSimultaneousRaffles: 5,
-    cartonSizes: [100, 100, 100, 200, 200],
-    maxTicketsPerDraw: 200,
-    maxRaffleGain: 7_000_000,
-    commissionPercent: 9,
-    subscriptionPrice: 850_000,
-    subscriptionPeriod: "al año",
+    tagline: "Gestiona hasta 10 rifas al año con balotera digital y CRM de clientes.",
+    rafflesPerMonth: 2,
+    rafflesPerYear: 10,
+    maxSimultaneousRaffles: 2,
+    cartonSizes: [100, 200, 300, 400, 500],
+    maxTicketsPerDraw: 500,
+    maxRaffleGain: 15_000_000,
+    commissionPercent: 10,
+    subscriptionPrice: 89_000,
+    subscriptionPeriod: "al mes",
     panelAccess: "Profesional",
     businessProfile: true,
     crm: true,
-    rouletteDrawsPerYear: null,
-    liveDrawTools: null,
+    rouletteDrawsPerYear: 20,
+    liveDrawTools: { annualQuota: 20, modes: ["balotas", "ruleta"], wheelPlayerOptions: [10, 20, 30, 40, 50] },
     demoOnly: false,
-    features: [],
-  },
-  premium: {
-    name: "Premium",
-    tagline: "Más capacidad y herramientas propias para vivir el sorteo.",
-    rafflesPerMonth: null,
-    rafflesPerYear: null,
-    maxSimultaneousRaffles: 10,
-    cartonSizes: [100, 100, 100, 100, 200, 200, 200, 200, 300, 300],
-    maxTicketsPerDraw: 300,
-    maxRaffleGain: 30_000_000,
-    commissionPercent: 8,
-    subscriptionPrice: 2_000_000,
-    subscriptionPeriod: "al año",
-    panelAccess: "Profesional",
-    businessProfile: true,
-    crm: true,
-    rouletteDrawsPerYear: 40,
-    liveDrawTools: { annualQuota: 40, modes: ["balotas", "ruleta"], wheelPlayerOptions: [10, 20, 30, 40, 50] },
-    demoOnly: false,
-    features: [],
+    features: [
+      "Hasta 10 rifas al año (hasta 2 simultáneas)",
+      "Balotera digital oficial y ruleta interactiva en vivo",
+      "CRM de clientes y difusión de ofertas por WhatsApp/correo",
+      "Acta de entrega oficial con protección Habeas Data",
+    ],
   },
   empresarial: {
     name: "Empresarial",
-    tagline: "Más capacidad de catálogo para negocios de alto volumen.",
+    tagline: "Tope legal Coljuegos: hasta 15 rifas al año y actas notariales.",
     rafflesPerMonth: null,
-    rafflesPerYear: null,
-    maxSimultaneousRaffles: null,
+    rafflesPerYear: 15,
+    maxSimultaneousRaffles: 3,
     cartonSizes: null,
     maxTicketsPerDraw: 1_000,
-    maxRaffleGain: 100_000_000,
-    commissionPercent: 5,
-    subscriptionPrice: 4_000_000,
-    subscriptionPeriod: "al año",
-    panelAccess: "Profesional",
+    maxRaffleGain: 80_000_000,
+    commissionPercent: 10,
+    subscriptionPrice: 199_000,
+    subscriptionPeriod: "al mes",
+    panelAccess: "Empresarial VIP",
     businessProfile: true,
     crm: true,
-    rouletteDrawsPerYear: 80,
-    liveDrawTools: { annualQuota: 80, modes: ["balotas", "ruleta"], wheelPlayerOptions: [10, 20, 30, 40, 50] },
+    rouletteDrawsPerYear: 50,
+    liveDrawTools: { annualQuota: 50, modes: ["balotas", "ruleta"], wheelPlayerOptions: [10, 20, 30, 40, 50] },
     demoOnly: false,
-    features: [],
+    features: [
+      "Tope máximo legal Coljuegos: hasta 15 rifas al año (3 simultáneas)",
+      "Cartones de hasta 1.000 números",
+      "Balotera y ruleta en vivo de alta capacidad (50 usos/año)",
+      "Acta notarial digital con sello SHA-256 para auditoría fiscal",
+      "Soporte prioritario VIP 24/7",
+    ],
   },
 } as const;
 
 export const raffleTerritoryNotice = "El Ganador opera dentro del marco legal colombiano. Cada rifa real debe contar con el registro y la autorización aplicables a su cobertura y operar mediante el operador autorizado correspondiente. La cobertura elegida indica el alcance previsto y no reemplaza los trámites de esa rifa. No solicitamos ciudad ni GPS al comprador; el organizador debe mantener la oferta y las ventas dentro del alcance autorizado y consultar sus dudas con el operador o la autoridad competente.";
 
-export const planLegalNotice = `${raffleTerritoryNotice} Los cupos simultáneos del plan no amplían el límite legal de dos fechas de rifa por gestor al mes. Los derechos de explotación son del 14% de los ingresos brutos: se calculan al autorizarse sobre el valor total de las boletas emitidas y se ajustan después del sorteo a la boletería vendida. Son distintos del precio del plan y de la comisión de plataforma.`;
+export const planLegalNotice = `${raffleTerritoryNotice} Los cupos anuales del plan respetan el límite legal de máximo 15 rifas al año por gestor regulado por Coljuegos y las entidades territoriales (Ley 643 de 2001). Los derechos de explotación son del 14% de los ingresos brutos destinados a la salud pública: se calculan al autorizarse sobre el valor total de las boletas emitidas y se ajustan después del sorteo a la boletería vendida. Son distintos del precio de la suscripción de software y de la comisión de plataforma (10%).`;
 
 export type PlanId = keyof typeof plans;
 export type PlanDefinition = (typeof plans)[PlanId];
@@ -112,6 +110,7 @@ const legacyPlanIds: Record<string, PlanId> = {
   inicio: "gratis",
   crecimiento: "basico",
   negocio: "pro",
+  premium: "pro",
 };
 
 export function getPlan(value: string) {
@@ -145,11 +144,7 @@ export function describeCartons(cartonSizes: readonly number[] | null, maxTicket
 
 export function describeRaffleCapacity(plan: PlanDefinition) {
   if (plan.demoOnly) return "Prueba gratuita · no publica rifas reales";
-  if (plan.rafflesPerMonth !== null) {
-    return `${plan.rafflesPerMonth} rifa nueva al mes · ${plan.maxSimultaneousRaffles} publicada a la vez`;
-  }
-  if (plan.maxSimultaneousRaffles === null) return "Publicaciones simultáneas sin límite del plan";
-  return `Hasta ${plan.maxSimultaneousRaffles} rifas publicadas a la vez`;
+  return `${plan.rafflesPerYear} rifas al año (Norma Coljuegos) · ${plan.maxSimultaneousRaffles} activa${plan.maxSimultaneousRaffles > 1 ? "s" : ""} a la vez`;
 }
 
 export function planCartonOptions(plan: PlanDefinition) {
@@ -161,7 +156,7 @@ export function advancePlanExpiry(planId: string, currentExpiry: string | null |
   if (!Object.hasOwn(plans, planId)) return null;
   const plan = plans[planId as PlanId];
   if (plan.demoOnly) return null;
-  const months = plan.subscriptionPeriod === "al mes" ? 1 : plan.subscriptionPeriod === "al año" ? 12 : 0;
+  const months = plan.subscriptionPeriod === "al mes" ? 1 : 12;
   if (!months) return null;
 
   const parsedExpiry = currentExpiry ? new Date(currentExpiry) : null;

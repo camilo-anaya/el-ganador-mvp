@@ -2117,7 +2117,7 @@ function IngresoContent() {
 
             <p className="portalMuted">
               {role === "business"
-                ? (mode === "login" ? "Revisa tus premios, ventas y novedades desde un solo lugar." : "Completa los datos y elige uno de los cuatro planes pagos o la demo gratis.")
+                ? (mode === "login" ? "Revisa tus premios, ventas y novedades desde un solo lugar." : "Completa los datos y elige uno de los tres planes pagos o la demo gratis.")
                 : (mode === "login" ? "Consulta tus boletas, historial y cobros de premios." : "Explora premios reales y tiendas; aparta números de la suerte desde tu perfil.")}
             </p>
 

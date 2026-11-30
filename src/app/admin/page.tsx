@@ -432,12 +432,22 @@ export default function AdminPage() {
   const available = draws.reduce((sum, d) => sum + d.available, 0);
   const activeRaffles = draws.filter((draw) => Boolean(draw.published)).length;
   const totalRecaudo = draws.reduce((sum, d) => sum + (d.sold * d.unit_price), 0);
-  const hasMonthlyRaffleLimit = plan?.rafflesPerMonth !== null && plan?.rafflesPerMonth !== undefined;
-  const raffleUsage = plan?.demoOnly ? "Prueba" : hasMonthlyRaffleLimit ? `${monthlyRafflesUsed} / ${plan?.rafflesPerMonth}` : `${activeRaffles} / ${plan?.maxSimultaneousRaffles ?? "∞"}`;
-  const raffleUsageHint = plan?.demoOnly ? "Sin publicaciones reales" : hasMonthlyRaffleLimit ? "Rifas publicadas este mes" : "Rifas publicadas actualmente";
-  const raffleUsagePercent = plan?.demoOnly ? 0 : hasMonthlyRaffleLimit
-    ? Math.min(100, monthlyRafflesUsed * 100 / (plan?.rafflesPerMonth ?? 1))
-    : plan?.maxSimultaneousRaffles ? Math.min(100, activeRaffles * 100 / plan.maxSimultaneousRaffles) : 0;
+  const yearlyLimit = plan?.rafflesPerYear;
+  const raffleUsage = plan?.demoOnly
+    ? "Prueba"
+    : yearlyLimit
+    ? `${yearlyRafflesUsed} / ${yearlyLimit} al año (${activeRaffles} activa${activeRaffles === 1 ? "" : "s"})`
+    : `${activeRaffles} activas`;
+  const raffleUsageHint = plan?.demoOnly
+    ? "Sin publicaciones reales"
+    : yearlyLimit
+    ? "Rifas ejecutadas este año (Tope Coljuegos)"
+    : "Rifas publicadas actualmente";
+  const raffleUsagePercent = plan?.demoOnly
+    ? 0
+    : yearlyLimit
+    ? Math.min(100, (yearlyRafflesUsed * 100) / yearlyLimit)
+    : 0;
   const planExpiryLabel = account?.plan_expires_at
     ? new Intl.DateTimeFormat("es-CO", { dateStyle: "long", timeZone: "America/Bogota" }).format(new Date(account.plan_expires_at))
     : plan?.demoOnly ? "Sin vencimiento" : "Pendiente de activación";
@@ -620,7 +630,7 @@ export default function AdminPage() {
 
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setAuthError("");
-    if (mode === "register" && !selectedBusinessPlan) { setAuthError("Selecciona uno de los cuatro planes pagos o la demo gratis."); return; }
+    if (mode === "register" && !selectedBusinessPlan) { setAuthError("Selecciona uno de los tres planes pagos o la demo gratis."); return; }
     if (mode === "register" && !identityDocument) { setAuthError("Adjunta la identificación del titular o representante legal."); return; }
     if (mode === "register" && form.entityType === "legal" && (!rutDocument || !chamberDocument)) { setAuthError("Para una persona jurídica adjunta el RUT y el certificado vigente de Cámara de Comercio."); return; }
     setAuthBusy(true);
@@ -854,7 +864,7 @@ export default function AdminPage() {
               <h2 id="businessPlansHeading">Elige el plan para tu local</h2>
               <p>Compara límites, herramientas y precios. El plan Gratis te permite conocer el paso a paso antes de contratar.</p>
             </div>
-            <span className="businessPricingBadge">4 planes pagos · valores en COP</span>
+            <span className="businessPricingBadge">3 planes pagos · valores en COP</span>
           </header>
           <div className={`businessTrialCard ${form.plan === "gratis" ? "isSelected" : ""}`}><div><p className="portalEyebrow">PRUEBA GRATUITA · APARTE DE LOS PLANES PAGOS</p><strong>Gratis · panel de demostración</strong><p>Explora el panel y prepara borradores; no permite publicar rifas ni recibir ventas reales.</p></div><button type="button" aria-pressed={form.plan === "gratis"} onClick={() => setForm({ ...form, plan: "gratis" })}>{form.plan === "gratis" ? "Demo elegida ✓" : "Elegir demo gratis"}</button></div><div className="businessPricingCards">
             {(Object.entries(availablePlans) as [PlanId, (typeof availablePlans)[PlanId]][]).filter(([planId]) => planId !== "gratis").map(([planId, plan]) => (
@@ -875,7 +885,7 @@ export default function AdminPage() {
                   {planId !== "gratis" && <li><span>✓</span><div>Vincula Nequi, Bancolombia, cuenta de ahorros u otra cuenta preferida</div></li>}
                   {planId !== "gratis" && <li><span>✓</span><div>Vinculación de redes sociales con el perfil empresarial</div></li>}
                   <li><span>✓</span><div>Comparte el enlace de tu rifa</div></li>
-                  <li><span>✓</span><div>{planId === "pro" || planId === "premium" || planId === "empresarial" ? "Soporte prioritario por chat 24/7" : "Soporte por chat"}</div></li>
+                  <li><span>✓</span><div>{planId === "pro" || planId === "empresarial" ? "Soporte prioritario por chat 24/7" : "Soporte por chat"}</div></li>
                   {plan.crm && <><li><span>✓</span><div>CRM y base de datos de clientes</div></li><li><span>✓</span><div>Envío de ofertas por WhatsApp, correo y notificaciones desde El Ganador</div></li></>}
                   {plan.liveDrawTools && <li><span>✓</span><div>Microjuegos El Ganador: balotas y ruleta personalizable para 10, 20, 30, 40 o 50 participantes · <b>{plan.liveDrawTools.annualQuota} usos de la herramienta al año</b></div></li>}
                   {plan.features.map((feature) => <li key={feature}><span>✓</span><div>{feature}</div></li>)}
@@ -900,7 +910,7 @@ export default function AdminPage() {
             <p className="businessTechDisclosure">La demo es visual. El motor verificable y los pagos para rifas reales aún no están conectados.</p>
           </section>
           <div className="businessPlanContinue">
-            <p aria-live="polite">{selectedBusinessPlan ? selectedBusinessPlan.demoOnly ? <>Elegiste Gratis: se abrirá un panel de prueba sin publicación de rifas reales.</> : <>Elegiste <b>{selectedBusinessPlan.name}</b>. Después de completar tus datos, continuarás al checkout seguro de Wompi. Podrás elegir PSE entre los medios habilitados para el comercio y el acceso se activará cuando Wompi confirme el pago.</> : "Elige uno de los cuatro planes pagos o la demo gratis."}</p>
+            <p aria-live="polite">{selectedBusinessPlan ? selectedBusinessPlan.demoOnly ? <>Elegiste Gratis: se abrirá un panel de prueba sin publicación de rifas reales.</> : <>Elegiste <b>{selectedBusinessPlan.name}</b>. Después de completar tus datos, continuarás al checkout seguro de Wompi. Podrás elegir PSE entre los medios habilitados para el comercio y el acceso se activará cuando Wompi confirme el pago.</> : "Elige uno de los tres planes pagos o la demo gratis."}</p>
             <button type="button" className="portalPrimary premiumSubmit" disabled={!selectedBusinessPlan} onClick={openAuth}>
               {selectedBusinessPlan ? "Continuar al registro · " + selectedBusinessPlan.name + " →" : "Elige un plan para continuar"}
             </button>
@@ -923,7 +933,7 @@ export default function AdminPage() {
         </nav>
         <p className="portalEyebrow">{mode === "login" ? "BIENVENIDO DE VUELTA" : "PASO 1 · DATOS DE ACCESO Y DEL LOCAL"}</p>
         <h2>{mode === "login" ? "Entra al panel de tu local." : "Crea la cuenta de tu empresa."}</h2>
-        <p className="portalMuted">{mode === "login" ? "Revisa tus premios, ventas y novedades desde un solo lugar." : "Completa los datos y elige uno de los cuatro planes pagos o la demo gratis."}</p>
+        <p className="portalMuted">{mode === "login" ? "Revisa tus premios, ventas y novedades desde un solo lugar." : "Completa los datos y elige uno de los tres planes pagos o la demo gratis."}</p>
         <a className="portalSwitch premiumSwitch portalSwitchLink" href={mode === "login" ? "/admin?mode=register#planes" : "/admin?mode=login&auth=1"}>
           {mode === "login" ? <>¿Nuevo en El Ganador? <b>Registra tu local</b></> : <>¿Ya tienes cuenta? <b>Iniciar sesión</b></>}
         </a>
