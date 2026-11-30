@@ -22731,6 +22731,28 @@ body {
   color: #854d0e !important;
   -webkit-text-fill-color: #854d0e !important;
 }
+.ticketThermalSlip button,
+.ticketThermalSlip button *,
+.ticketThermalSlip .btnTicketBiz,
+.ticketThermalSlip .btnClientClaimPrimary {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+/* =========================================================
+   BÓVEDA DE MIS BOLETAS: BLINDAJE DE CONTRASTE Y FONDO PROFUNDO
+   Garantiza que la bóveda conserve su fondo oscuro (#0a0a0c)
+   incluso si el navegador o sistema activa el modo claro (#f8fafc)
+   ========================================================= */
+.mis-boletas-brand-view,
+html[data-theme='light'] .mis-boletas-brand-view,
+[data-theme='light'] .mis-boletas-brand-view,
+[data-theme='light'] .mis-boletas-brand-view .desktop-workspace-grid,
+[data-theme='light'] .mis-boletas-brand-view .app-scroll-canvas {
+  background: #0a0a0c !important;
+  background-color: #0a0a0c !important;
+  color: #ffffff !important;
+}
 
 /* =========================================================
    CHAT EXPANDIDO 100% EDGE-TO-EDGE EN CELULAR (LATERAL COMPLETO)
