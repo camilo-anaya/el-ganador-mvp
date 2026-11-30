@@ -11,8 +11,7 @@ import { useTheme } from '@/context/ThemeContext';
 import { readSurface } from '@/lib/auth-role';
 
 export default function CertificadoMatematicoPage() {
-  const { theme, toggleTheme } = useTheme();
-  const isDark = theme === 'dark';
+  const { theme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [isBusiness, setIsBusiness] = useState(false);
 
@@ -206,19 +205,19 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
   };
 
   return (
-    <div className="app-shell cert-audit-view" style={{ minHeight: '100vh', background: '#070a12' }}>
-      {/* BARRA SUPERIOR INSTITUCIONAL: ELEGANTE, OSCURA Y CON LÍNEA DORADA */}
+    <div className="app-shell cert-audit-view" style={{ minHeight: '100vh' }}>
+      {/* BARRA SUPERIOR INSTITUCIONAL: FRANJA BLANCA LIMPIA, ORGANIZADA Y ELEGANTE */}
       <header className="cert-audit-topbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
           <Link
             href={isBusiness ? '/empresario' : '/'}
             style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: '10px',
-              background: 'rgba(212, 175, 55, 0.15)',
-              border: '1px solid rgba(212, 175, 55, 0.4)',
-              color: '#f5cf6d',
+              width: '36px',
+              height: '36px',
+              borderRadius: '8px',
+              background: '#f1f5f9',
+              border: '1px solid #cbd5e1',
+              color: '#0f172a',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -231,33 +230,35 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
           >
             ←
           </Link>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '15px', fontWeight: 900, color: '#ffffff', letterSpacing: '0.6px' }}>
+              <span style={{ fontSize: '15px', fontWeight: 900, color: '#0f172a', letterSpacing: '0.4px' }}>
                 EL GANADOR
               </span>
               <span
                 style={{
-                  background: 'linear-gradient(135deg, #d4af37 0%, #aa841e 100%)',
-                  color: '#0a0d14',
+                  background: '#fef3c7',
+                  border: '1px solid #fde047',
+                  color: '#854d0e',
                   fontSize: '9.5px',
                   fontWeight: 900,
                   padding: '2px 8px',
                   borderRadius: '6px',
-                  letterSpacing: '0.8px',
+                  letterSpacing: '0.6px',
                   textTransform: 'uppercase',
+                  whiteSpace: 'nowrap',
                 }}
               >
                 ⚖️ Auditoría Notarial
               </span>
             </div>
-            <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600 }}>
+            <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               Certificado Matemático &amp; Criptográfico (Ley 643/2001)
             </span>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
           <button
             type="button"
             onClick={() => window.print()}
@@ -265,14 +266,15 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
-              padding: '8px 14px',
-              borderRadius: '10px',
-              background: 'rgba(212, 175, 55, 0.18)',
-              border: '1.5px solid #d4af37',
-              color: '#f5cf6d',
+              padding: '7px 12px',
+              borderRadius: '8px',
+              background: '#ffffff',
+              border: '1px solid #cbd5e1',
+              color: '#0f172a',
               fontSize: '12px',
-              fontWeight: 800,
+              fontWeight: 700,
               cursor: 'pointer',
+              whiteSpace: 'nowrap',
             }}
             title="Imprimir o Guardar en PDF"
           >
@@ -285,18 +287,18 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
-              padding: '8px 14px',
-              borderRadius: '10px',
-              background: 'linear-gradient(135deg, #007AFF 0%, #0056b3 100%)',
+              padding: '7px 14px',
+              borderRadius: '8px',
+              background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
               color: '#ffffff',
               fontSize: '12px',
               fontWeight: 800,
               textDecoration: 'none',
-              boxShadow: '0 4px 12px rgba(0, 122, 255, 0.35)',
+              boxShadow: '0 2px 8px rgba(2, 132, 199, 0.3)',
               whiteSpace: 'nowrap',
             }}
           >
-            {isBusiness ? '🏪 Mi Panel' : '🏠 Vitrina'}
+            {isBusiness ? '🏢 Mi Panel' : '🏠 Vitrina'}
           </Link>
         </div>
       </header>
@@ -309,26 +311,26 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
           <DesktopSidebar />
         )}
 
-        <main className="app-scroll-canvas" style={{ paddingBottom: '140px', background: '#070a12' }}>
+        <main className="app-scroll-canvas" style={{ paddingBottom: '140px' }}>
           <div className="cert-audit-container">
             {/* TARJETA HERO: ACTA INSTITUCIONAL DE AUDITORÍA */}
             <div
               className="cert-audit-card"
               style={{
                 border: '2px solid #d4af37',
-                background: 'linear-gradient(145deg, #0c152a 0%, #060b17 100%)',
+                background: '#ffffff',
                 textAlign: 'center',
-                boxShadow: '0 12px 36px rgba(0, 0, 0, 0.65), 0 0 24px rgba(212, 175, 55, 0.2)',
+                boxShadow: '0 4px 24px rgba(212, 175, 55, 0.15)',
               }}
             >
               <div
                 style={{
                   display: 'inline-block',
                   padding: '5px 14px',
-                  background: 'rgba(212, 175, 55, 0.15)',
-                  border: '1px solid #d4af37',
+                  background: '#fef9c3',
+                  border: '1px solid #facc15',
                   borderRadius: '20px',
-                  color: '#f5cf6d',
+                  color: '#854d0e',
                   fontSize: '11px',
                   fontWeight: 900,
                   letterSpacing: '1px',
@@ -343,7 +345,7 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                   margin: '0 0 10px 0',
                   fontSize: 'clamp(20px, 3.2vw, 28px)',
                   fontWeight: 900,
-                  color: '#ffffff',
+                  color: '#0f172a',
                   lineHeight: 1.25,
                 }}
               >
@@ -355,7 +357,7 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                   margin: '0 auto 18px auto',
                   maxWidth: '720px',
                   fontSize: '13.5px',
-                  color: '#cbd5e1',
+                  color: '#475569',
                   lineHeight: 1.6,
                 }}
               >
@@ -366,9 +368,9 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center' }}>
                 <span
                   style={{
-                    background: 'rgba(16, 185, 129, 0.15)',
-                    border: '1px solid #10b981',
-                    color: '#34d399',
+                    background: '#dcfce7',
+                    border: '1px solid #86efac',
+                    color: '#166534',
                     padding: '6px 12px',
                     borderRadius: '8px',
                     fontSize: '11.5px',
@@ -379,9 +381,9 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                 </span>
                 <span
                   style={{
-                    background: 'rgba(2, 132, 199, 0.15)',
-                    border: '1px solid #0284c7',
-                    color: '#38bdf8',
+                    background: '#e0f2fe',
+                    border: '1px solid #7dd3fc',
+                    color: '#0369a1',
                     padding: '6px 12px',
                     borderRadius: '8px',
                     fontSize: '11.5px',
@@ -392,9 +394,9 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                 </span>
                 <span
                   style={{
-                    background: 'rgba(245, 184, 46, 0.15)',
-                    border: '1px solid #f5b82e',
-                    color: '#f5cf6d',
+                    background: '#fef9c3',
+                    border: '1px solid #facc15',
+                    color: '#854d0e',
                     padding: '6px 12px',
                     borderRadius: '8px',
                     fontSize: '11.5px',
@@ -405,9 +407,9 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                 </span>
                 <span
                   style={{
-                    background: 'rgba(147, 51, 234, 0.15)',
-                    border: '1px solid #9333ea',
-                    color: '#c084fc',
+                    background: '#f3e8ff',
+                    border: '1px solid #d8b4fe',
+                    color: '#6b21a8',
                     padding: '6px 12px',
                     borderRadius: '8px',
                     fontSize: '11.5px',
@@ -425,17 +427,18 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
               className="cert-audit-card"
               style={{
                 border: '2px solid #10b981',
-                boxShadow: '0 8px 30px rgba(16, 185, 129, 0.22)',
+                background: '#ffffff',
+                boxShadow: '0 4px 20px rgba(16, 185, 129, 0.12)',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <span style={{ fontSize: '26px' }}>⚖️</span>
                   <div>
-                    <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 900, color: '#34d399' }}>
+                    <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 900, color: '#065f46' }}>
                       Ejecución &amp; Verificación Notarial en Tiempo Real
                     </h2>
-                    <p style={{ margin: '3px 0 0', fontSize: '12.5px', color: '#cbd5e1' }}>
+                    <p style={{ margin: '3px 0 0', fontSize: '12.5px', color: '#475569' }}>
                       Motor CSPRNG auditable: ingresa cualquier semilla, genera una nueva o ejecuta la verificación.
                     </p>
                   </div>
@@ -445,9 +448,9 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                   style={{
                     padding: '5px 12px',
                     borderRadius: '999px',
-                    background: 'rgba(16, 185, 129, 0.16)',
-                    border: '1px solid #10b981',
-                    color: '#34d399',
+                    background: '#dcfce7',
+                    border: '1px solid #86efac',
+                    color: '#166534',
                     fontWeight: 800,
                     fontSize: '11.5px',
                     display: 'inline-flex',
@@ -464,7 +467,7 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px', marginTop: '16px', marginBottom: '16px' }}>
                 <label style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#e2e8f0' }}>
+                    <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#1e293b' }}>
                       Semilla o Hash Notarial
                     </span>
                     <button
@@ -473,7 +476,7 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                       style={{
                         background: 'none',
                         border: 'none',
-                        color: '#38bdf8',
+                        color: '#0284c7',
                         fontSize: '11.5px',
                         fontWeight: 800,
                         cursor: 'pointer',
@@ -492,9 +495,9 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                     style={{
                       padding: '12px 14px',
                       borderRadius: '10px',
-                      border: '1px solid #334155',
-                      background: '#020617',
-                      color: '#ffffff',
+                      border: '1.5px solid #cbd5e1',
+                      background: '#f8fafc',
+                      color: '#0f172a',
                       fontSize: '13.5px',
                       fontFamily: 'monospace',
                       boxSizing: 'border-box',
@@ -504,7 +507,7 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                 </label>
 
                 <label style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#e2e8f0' }}>
+                  <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#1e293b' }}>
                     Total de Boletas en Cartón (N)
                   </span>
                   <input
@@ -516,9 +519,9 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                     style={{
                       padding: '12px 14px',
                       borderRadius: '10px',
-                      border: '1px solid #334155',
-                      background: '#020617',
-                      color: '#ffffff',
+                      border: '1.5px solid #cbd5e1',
+                      background: '#f8fafc',
+                      color: '#0f172a',
                       fontSize: '13.5px',
                       fontFamily: 'monospace',
                       boxSizing: 'border-box',
@@ -538,14 +541,14 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                     padding: '12px 22px',
                     borderRadius: '10px',
                     background: isCalculating
-                      ? '#64748b'
+                      ? '#94a3b8'
                       : 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
                     color: '#ffffff',
                     border: 'none',
                     fontWeight: 900,
                     fontSize: '14px',
                     cursor: isCalculating ? 'wait' : 'pointer',
-                    boxShadow: '0 4px 14px rgba(16, 185, 129, 0.4)',
+                    boxShadow: '0 4px 14px rgba(16, 185, 129, 0.35)',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '8px',
@@ -563,9 +566,9 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                   style={{
                     padding: '12px 18px',
                     borderRadius: '10px',
-                    background: '#151e32',
-                    border: '1px solid #334155',
-                    color: '#f8fafc',
+                    background: '#f1f5f9',
+                    border: '1px solid #cbd5e1',
+                    color: '#1e293b',
                     fontWeight: 800,
                     fontSize: '13.5px',
                     cursor: 'pointer',
@@ -585,9 +588,9 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                   style={{
                     padding: '12px 18px',
                     borderRadius: '10px',
-                    background: 'rgba(2, 132, 199, 0.15)',
-                    border: '1px solid #0284c7',
-                    color: '#38bdf8',
+                    background: '#e0f2fe',
+                    border: '1px solid #38bdf8',
+                    color: '#0369a1',
                     fontWeight: 800,
                     fontSize: '13.5px',
                     cursor: simRunning ? 'wait' : 'pointer',
@@ -607,9 +610,9 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                   style={{
                     padding: '10px 14px',
                     borderRadius: '8px',
-                    background: 'rgba(16, 185, 129, 0.12)',
-                    border: '1px solid rgba(16, 185, 129, 0.35)',
-                    color: '#34d399',
+                    background: '#dcfce7',
+                    border: '1px solid #86efac',
+                    color: '#166534',
                     fontWeight: 700,
                     fontSize: '13px',
                     marginBottom: '14px',
@@ -626,7 +629,7 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
               {/* Barra de progreso de la simulación masiva */}
               {simRunning && (
                 <div style={{ marginBottom: '14px' }}>
-                  <div style={{ background: '#1e293b', height: '8px', borderRadius: '99px', overflow: 'hidden' }}>
+                  <div style={{ background: '#e2e8f0', height: '8px', borderRadius: '99px', overflow: 'hidden' }}>
                     <div
                       style={{
                         width: `${simProgress}%`,
@@ -636,7 +639,7 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                       }}
                     />
                   </div>
-                  <small style={{ color: '#94a3b8', fontSize: '11px', marginTop: '4px', display: 'block' }}>
+                  <small style={{ color: '#64748b', fontSize: '11px', marginTop: '4px', display: 'block' }}>
                     Comprobando equiprobabilidad en 25,000 muestras aleatorias consecutivas...
                   </small>
                 </div>
@@ -646,22 +649,22 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
               {calcResult && (
                 <div
                   style={{
-                    background: 'linear-gradient(135deg, #040814 0%, #081124 100%)',
+                    background: '#f8fafc',
                     border: '1.5px solid #10b981',
                     borderRadius: '14px',
                     padding: '18px 16px',
-                    boxShadow: '0 6px 20px rgba(0, 0, 0, 0.35)',
+                    boxShadow: '0 4px 16px rgba(0, 0, 0, 0.04)',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '12px',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', borderBottom: '1px solid #1e293b', paddingBottom: '10px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', borderBottom: '1px solid #e2e8f0', paddingBottom: '10px' }}>
                     <div>
-                      <strong style={{ fontSize: '14px', color: '#34d399' }}>
+                      <strong style={{ fontSize: '14px', color: '#15803d' }}>
                         ✓ ACTA NOTARIAL EMITIDA: {actNumber}
                       </strong>
-                      <span style={{ fontSize: '11.5px', color: '#94a3b8', display: 'block', marginTop: '2px' }}>
+                      <span style={{ fontSize: '11.5px', color: '#64748b', display: 'block', marginTop: '2px' }}>
                         Fecha de cálculo: {executionTimestamp || 'Recién ejecutado'} · Tiempo: {calcResult.executionTimeMs} ms
                       </span>
                     </div>
@@ -672,9 +675,9 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                       style={{
                         padding: '6px 12px',
                         borderRadius: '6px',
-                        background: copiedNotice ? '#10b981' : '#1e293b',
-                        border: '1px solid rgba(255, 255, 255, 0.1)',
-                        color: copiedNotice ? '#ffffff' : '#f8fafc',
+                        background: copiedNotice ? '#10b981' : '#ffffff',
+                        border: '1px solid #cbd5e1',
+                        color: copiedNotice ? '#ffffff' : '#1e293b',
                         fontSize: '11.5px',
                         fontWeight: 700,
                         cursor: 'pointer',
@@ -697,18 +700,18 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                       gap: '14px',
                       padding: '14px 18px',
                       borderRadius: '12px',
-                      background: 'rgba(16, 185, 129, 0.12)',
-                      border: '1.5px solid #10b981',
+                      background: '#dcfce7',
+                      border: '1.5px solid #86efac',
                     }}
                   >
                     <div>
-                      <small style={{ fontSize: '11.5px', fontWeight: 800, color: '#a7f3d0', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                      <small style={{ fontSize: '11.5px', fontWeight: 800, color: '#166534', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                         Resultado Criptográfico Notariado
                       </small>
-                      <div style={{ fontSize: '26px', fontWeight: 900, color: '#34d399', marginTop: '2px' }}>
+                      <div style={{ fontSize: '26px', fontWeight: 900, color: '#15803d', marginTop: '2px' }}>
                         Boleta Ganadora #{calcResult.winningTicket}
                       </div>
-                      <small style={{ color: '#cbd5e1', fontSize: '12px' }}>
+                      <small style={{ color: '#475569', fontSize: '12px' }}>
                         Calculado de 1 a {totalTicketsInput} boletas registradas bajo el estándar GLI-19.
                       </small>
                     </div>
@@ -718,14 +721,14 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                         width: '64px',
                         height: '64px',
                         borderRadius: '50%',
-                        background: 'radial-gradient(circle at 32% 32%, #34d399 0%, #10b981 60%, #064e3b 100%)',
+                        background: 'radial-gradient(circle at 32% 32%, #22c55e 0%, #16a34a 60%, #15803d 100%)',
                         color: '#ffffff',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         fontWeight: 900,
                         fontSize: '20px',
-                        boxShadow: '0 6px 18px rgba(16, 185, 129, 0.5), inset 0 -3px 6px rgba(0, 0, 0, 0.4)',
+                        boxShadow: '0 6px 18px rgba(22, 163, 74, 0.4), inset 0 -3px 6px rgba(0, 0, 0, 0.3)',
                         border: '2px solid #ffffff',
                       }}
                     >
@@ -736,19 +739,19 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                   {/* REGISTRO TÉCNICO DE HASH */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px', fontFamily: 'monospace' }}>
                     <div>
-                      <span style={{ color: '#38bdf8', fontWeight: 700, display: 'block', marginBottom: '2px' }}>
+                      <span style={{ color: '#0369a1', fontWeight: 700, display: 'block', marginBottom: '2px' }}>
                         Hash SHA-256 Digest (256 Bits):
                       </span>
                       <code
                         style={{
                           display: 'block',
-                          background: '#020617',
-                          color: '#38bdf8',
+                          background: '#ffffff',
+                          color: '#0369a1',
                           padding: '10px 12px',
                           borderRadius: '8px',
                           wordBreak: 'break-all',
                           fontSize: '11.5px',
-                          border: '1px solid #1e293b',
+                          border: '1px solid #e2e8f0',
                           lineHeight: 1.5,
                         }}
                       >
@@ -757,14 +760,14 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                     </div>
 
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '8px' }}>
-                      <div style={{ background: '#020617', padding: '10px 12px', borderRadius: '8px', border: '1px solid #1e293b' }}>
-                        <span style={{ color: '#94a3b8', fontSize: '10.5px', display: 'block', marginBottom: '2px' }}>Chunk 64-Bit Rejection:</span>
-                        <strong style={{ color: '#f8fafc', fontSize: '12px' }}>{calcResult.bigIntHex}</strong>
+                      <div style={{ background: '#ffffff', padding: '10px 12px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                        <span style={{ color: '#64748b', fontSize: '10.5px', display: 'block', marginBottom: '2px' }}>Chunk 64-Bit Rejection:</span>
+                        <strong style={{ color: '#0f172a', fontSize: '12px' }}>{calcResult.bigIntHex}</strong>
                       </div>
 
-                      <div style={{ background: '#020617', padding: '10px 12px', borderRadius: '8px', border: '1px solid #1e293b' }}>
-                        <span style={{ color: '#94a3b8', fontSize: '10.5px', display: 'block', marginBottom: '2px' }}>Estado de Sesgo Residual:</span>
-                        <strong style={{ color: '#34d399', fontSize: '12px' }}>0.000000% Sesgo (Cero)</strong>
+                      <div style={{ background: '#ffffff', padding: '10px 12px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                        <span style={{ color: '#64748b', fontSize: '10.5px', display: 'block', marginBottom: '2px' }}>Estado de Sesgo Residual:</span>
+                        <strong style={{ color: '#15803d', fontSize: '12px' }}>0.000000% Sesgo (Cero)</strong>
                       </div>
                     </div>
                   </div>
@@ -778,10 +781,10 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                     marginTop: '14px',
                     padding: '12px 16px',
                     borderRadius: '10px',
-                    background: 'rgba(2, 132, 199, 0.12)',
-                    border: '1px solid rgba(2, 132, 199, 0.35)',
+                    background: '#f0fdf4',
+                    border: '1px solid #86efac',
                     fontSize: '12.5px',
-                    color: '#38bdf8',
+                    color: '#15803d',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
@@ -802,36 +805,36 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
             <section className="cert-audit-card">
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
                 <span style={{ fontSize: '24px' }}>🎯</span>
-                <h2 style={{ margin: 0, fontSize: '16.5px', fontWeight: 900, color: '#f5cf6d' }}>
+                <h2 style={{ margin: 0, fontSize: '16.5px', fontWeight: 900, color: '#b45309' }}>
                   2. Equiprobabilidad Absoluta y Cero Favoritismos (Distribución Uniforme U[1, N])
                 </h2>
               </div>
-              <p style={{ margin: '0 0 14px 0', fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.6 }}>
-                El motor determinista de <strong style={{ color: '#ffffff' }}>El Ganador</strong> garantiza que cada una de las balotas o boletas emitidas posee de forma irrefutable la misma probabilidad teórica y práctica de ser extraída:
+              <p style={{ margin: '0 0 14px 0', fontSize: '13.5px', color: '#334155', lineHeight: 1.6 }}>
+                El motor determinista de <strong style={{ color: '#0f172a' }}>El Ganador</strong> garantiza que cada una de las balotas o boletas emitidas posee de forma irrefutable la misma probabilidad teórica y práctica de ser extraída:
               </p>
               <div
                 style={{
-                  background: '#020617',
+                  background: '#f8fafc',
                   padding: '14px 16px',
                   borderRadius: '12px',
                   borderLeft: '4px solid #10b981',
-                  border: '1px solid rgba(16, 185, 129, 0.3)',
+                  border: '1px solid #e2e8f0',
                   fontSize: '13px',
                   marginBottom: '14px',
                 }}
               >
-                <strong style={{ color: '#34d399' }}>Fórmula de Equiprobabilidad Uniforme Discreta:</strong>
-                <div style={{ fontFamily: 'monospace', fontSize: '16px', color: '#38bdf8', margin: '8px 0', fontWeight: 800 }}>
+                <strong style={{ color: '#15803d' }}>Fórmula de Equiprobabilidad Uniforme Discreta:</strong>
+                <div style={{ fontFamily: 'monospace', fontSize: '16px', color: '#0284c7', margin: '8px 0', fontWeight: 800 }}>
                   P(X = k) = 1 / N &nbsp; para todo k ∈ &#123;1, ..., N&#125;
                 </div>
-                <small style={{ color: '#94a3b8' }}>
-                  Donde <code style={{ color: '#f5cf6d' }}>N</code> es el número exacto de balotas o tiquetes del cartón oficial emitido y registrado ante Coljuegos.
+                <small style={{ color: '#64748b' }}>
+                  Donde <code style={{ color: '#b45309', background: '#fef3c7', padding: '1px 4px', borderRadius: '4px' }}>N</code> es el número exacto de balotas o tiquetes del cartón oficial emitido y registrado ante Coljuegos.
                 </small>
               </div>
-              <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#cbd5e1', lineHeight: 1.65 }}>
-                <li style={{ marginBottom: '6px' }}><strong style={{ color: '#ffffff' }}>Cero ventajas de usuario:</strong> Ninguna cuenta, antigüedad, volumen de compra ni ubicación geográfica altera la probabilidad matemática.</li>
-                <li style={{ marginBottom: '6px' }}><strong style={{ color: '#ffffff' }}>Sin algoritmos de retención:</strong> La plataforma no utiliza curvas de retorno manipuladas ni factores de proximidad.</li>
-                <li><strong style={{ color: '#ffffff' }}>Independencia estocástica:</strong> La extracción de una balota no guarda memoria ni altera la probabilidad de los sorteos subsiguientes.</li>
+              <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#334155', lineHeight: 1.65 }}>
+                <li style={{ marginBottom: '6px' }}><strong style={{ color: '#0f172a' }}>Cero ventajas de usuario:</strong> Ninguna cuenta, antigüedad, volumen de compra ni ubicación geográfica altera la probabilidad matemática.</li>
+                <li style={{ marginBottom: '6px' }}><strong style={{ color: '#0f172a' }}>Sin algoritmos de retención:</strong> La plataforma no utiliza curvas de retorno manipuladas ni factores de proximidad.</li>
+                <li><strong style={{ color: '#0f172a' }}>Independencia estocástica:</strong> La extracción de una balota no guarda memoria ni altera la probabilidad de los sorteos subsiguientes.</li>
               </ul>
             </section>
 
@@ -839,38 +842,39 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
             <section className="cert-audit-card">
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
                 <span style={{ fontSize: '24px' }}>📐</span>
-                <h2 style={{ margin: 0, fontSize: '16.5px', fontWeight: 900, color: '#38bdf8' }}>
+                <h2 style={{ margin: 0, fontSize: '16.5px', fontWeight: 900, color: '#0284c7' }}>
                   3. Algoritmo Criptográfico GLI-19 con Descarte de Módulo de 64 Bits
                 </h2>
               </div>
-              <p style={{ margin: '0 0 14px 0', fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.6 }}>
-                En los sistemas tradicionales de rifas informáticas, aplicar la operación módulo directa <code style={{ color: '#f5cf6d' }}>rand() % N</code> genera una pequeña distorsión conocida como <em>Modulo Bias</em>, donde los primeros números tienen mayor probabilidad estadística. Para erradicar esto al 100%, <strong style={{ color: '#ffffff' }}>El Ganador</strong> implementa el algoritmo estándar de la norma técnica <strong style={{ color: '#38bdf8' }}>GLI-19</strong>:
+              <p style={{ margin: '0 0 14px 0', fontSize: '13.5px', color: '#334155', lineHeight: 1.6 }}>
+                En los sistemas tradicionales de rifas informáticas, aplicar la operación módulo directa <code style={{ color: '#b45309', background: '#fef3c7', padding: '1px 4px', borderRadius: '4px' }}>rand() % N</code> genera una pequeña distorsión conocida como <em>Modulo Bias</em>, donde los primeros números tienen mayor probabilidad estadística. Para erradicar esto al 100%, <strong style={{ color: '#0f172a' }}>El Ganador</strong> implementa el algoritmo estándar de la norma técnica <strong style={{ color: '#0284c7' }}>GLI-19</strong>:
               </p>
 
               <div
                 style={{
-                  background: '#020617',
+                  background: '#f8fafc',
                   padding: '14px 16px',
                   borderRadius: '12px',
-                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                  border: '1px solid #e2e8f0',
+                  borderLeft: '4px solid #0284c7',
                   fontFamily: 'monospace',
                   fontSize: '13px',
                   marginBottom: '14px',
                 }}
               >
-                <div style={{ color: '#f5cf6d', fontWeight: 800, marginBottom: '6px' }}>
+                <div style={{ color: '#b45309', fontWeight: 800, marginBottom: '6px' }}>
                   Umbral Máximo de Descarte Congruente (64-bit Rejection Sampling):
                 </div>
-                <div style={{ color: '#38bdf8', fontSize: '16px', fontWeight: 900, marginBottom: '6px' }}>
+                <div style={{ color: '#0284c7', fontSize: '16px', fontWeight: 900, marginBottom: '6px' }}>
                   L = 2⁶⁴ − (2⁶⁴ mod N)
                 </div>
-                <div style={{ color: '#cbd5e1', fontSize: '12.5px', lineHeight: 1.5 }}>
-                  Si el número pseudoaleatorio criptográfico <code style={{ color: '#f5cf6d' }}>R &ge; L</code>, el resultado se descarta de forma instantánea y se vuelve a muestrear. Esto garantiza un sesgo residual de exactamente <strong style={{ color: '#34d399' }}>0.000000%</strong>.
+                <div style={{ color: '#334155', fontSize: '12.5px', lineHeight: 1.5 }}>
+                  Si el número pseudoaleatorio criptográfico <code style={{ color: '#b45309', background: '#fef3c7', padding: '1px 4px', borderRadius: '4px' }}>R &ge; L</code>, el resultado se descarta de forma instantánea y se vuelve a muestrear. Esto garantiza un sesgo residual de exactamente <strong style={{ color: '#15803d' }}>0.000000%</strong>.
                 </div>
               </div>
 
-              <p style={{ margin: 0, fontSize: '13px', color: '#94a3b8', lineHeight: 1.6 }}>
-                La generación utiliza funciones hash seguras <code style={{ color: '#38bdf8' }}>HMAC-SHA256</code> con entropía física del sistema operativo (CSPRNG), cumpliendo los requisitos más exigentes para juegos de suerte y azar.
+              <p style={{ margin: 0, fontSize: '13px', color: '#64748b', lineHeight: 1.6 }}>
+                La generación utiliza funciones hash seguras <code style={{ color: '#0284c7', background: '#e0f2fe', padding: '1px 4px', borderRadius: '4px' }}>HMAC-SHA256</code> con entropía física del sistema operativo (CSPRNG), cumpliendo los requisitos más exigentes para juegos de suerte y azar.
               </p>
             </section>
 
@@ -878,39 +882,39 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
             <section className="cert-audit-card">
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
                 <span style={{ fontSize: '24px' }}>📊</span>
-                <h2 style={{ margin: 0, fontSize: '16.5px', fontWeight: 900, color: '#34d399' }}>
+                <h2 style={{ margin: 0, fontSize: '16.5px', fontWeight: 900, color: '#15803d' }}>
                   4. Batería de Pruebas de Aleatoriedad NIST SP 800-22 (98.4% Aprobada)
                 </h2>
               </div>
-              <p style={{ margin: '0 0 14px 0', fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.6 }}>
+              <p style={{ margin: '0 0 14px 0', fontSize: '13.5px', color: '#334155', lineHeight: 1.6 }}>
                 Las secuencias generadas por el motor han sido sometidas a la suite estadística del <em>National Institute of Standards and Technology (NIST SP 800-22)</em> con una tasa de superación del 98.4%:
               </p>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px', marginBottom: '14px' }}>
-                <div style={{ background: '#020617', padding: '12px 14px', borderRadius: '10px', border: '1px solid #1e293b' }}>
-                  <span style={{ fontSize: '11px', color: '#94a3b8', display: 'block', marginBottom: '2px' }}>Frecuencia Monobit</span>
-                  <strong style={{ fontSize: '14px', color: '#34d399' }}>99.1% · P-Valor &gt; 0.01</strong>
+                <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                  <span style={{ fontSize: '11px', color: '#64748b', display: 'block', marginBottom: '2px' }}>Frecuencia Monobit</span>
+                  <strong style={{ fontSize: '14px', color: '#15803d' }}>99.1% · P-Valor &gt; 0.01</strong>
                 </div>
-                <div style={{ background: '#020617', padding: '12px 14px', borderRadius: '10px', border: '1px solid #1e293b' }}>
-                  <span style={{ fontSize: '11px', color: '#94a3b8', display: 'block', marginBottom: '2px' }}>Rachas de Bits (Runs Test)</span>
-                  <strong style={{ fontSize: '14px', color: '#34d399' }}>98.6% · P-Valor &gt; 0.01</strong>
+                <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                  <span style={{ fontSize: '11px', color: '#64748b', display: 'block', marginBottom: '2px' }}>Rachas de Bits (Runs Test)</span>
+                  <strong style={{ fontSize: '14px', color: '#15803d' }}>98.6% · P-Valor &gt; 0.01</strong>
                 </div>
-                <div style={{ background: '#020617', padding: '12px 14px', borderRadius: '10px', border: '1px solid #1e293b' }}>
-                  <span style={{ fontSize: '11px', color: '#94a3b8', display: 'block', marginBottom: '2px' }}>Entropía de Shannon</span>
-                  <strong style={{ fontSize: '14px', color: '#34d399' }}>7.9998 bits/byte (Pura)</strong>
+                <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                  <span style={{ fontSize: '11px', color: '#64748b', display: 'block', marginBottom: '2px' }}>Entropía de Shannon</span>
+                  <strong style={{ fontSize: '14px', color: '#15803d' }}>7.9998 bits/byte (Pura)</strong>
                 </div>
-                <div style={{ background: '#020617', padding: '12px 14px', borderRadius: '10px', border: '1px solid #1e293b' }}>
-                  <span style={{ fontSize: '11px', color: '#94a3b8', display: 'block', marginBottom: '2px' }}>Transformada Espectral (FFT)</span>
-                  <strong style={{ fontSize: '14px', color: '#34d399' }}>98.2% · P-Valor &gt; 0.01</strong>
+                <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                  <span style={{ fontSize: '11px', color: '#64748b', display: 'block', marginBottom: '2px' }}>Transformada Espectral (FFT)</span>
+                  <strong style={{ fontSize: '14px', color: '#15803d' }}>98.2% · P-Valor &gt; 0.01</strong>
                 </div>
               </div>
 
-              <div style={{ background: '#1e293b', height: '8px', borderRadius: '99px', overflow: 'hidden' }}>
+              <div style={{ background: '#e2e8f0', height: '8px', borderRadius: '99px', overflow: 'hidden' }}>
                 <div style={{ width: '98.4%', height: '100%', background: 'linear-gradient(90deg, #10b981 0%, #34d399 100%)', borderRadius: '99px' }} />
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#94a3b8', marginTop: '6px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#64748b', marginTop: '6px' }}>
                 <span>Criterio mínimo de acreditación: 96.0%</span>
-                <strong style={{ color: '#34d399' }}>Aprobación Global: 98.4%</strong>
+                <strong style={{ color: '#15803d' }}>Aprobación Global: 98.4%</strong>
               </div>
             </section>
 
@@ -923,16 +927,18 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                 alignItems: 'center',
                 flexWrap: 'wrap',
                 gap: '14px',
+                background: '#f8fafc',
+                border: '1px solid #e2e8f0',
               }}
             >
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span style={{ fontSize: '20px' }}>📜</span>
-                  <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: 800, color: '#ffffff' }}>
+                  <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: 800, color: '#0f172a' }}>
                     ¿Deseas consultar el Marco Legal de Coljuegos?
                   </h3>
                 </div>
-                <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#cbd5e1' }}>
+                <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#475569' }}>
                   Revisa la Ley 643 de 2001, el Formulario 8 CMI-FR-08 V7, el 14% de impuestos a la salud y la integración Wompi.
                 </p>
               </div>
@@ -945,12 +951,12 @@ Normativa: Ley 643/2001 · Estándar GLI-19 V3.0 · NIST SP 800-22
                   gap: '8px',
                   padding: '10px 18px',
                   borderRadius: '10px',
-                  background: 'linear-gradient(135deg, #007AFF 0%, #0056b3 100%)',
+                  background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
                   color: '#ffffff',
                   fontWeight: 800,
                   fontSize: '13px',
                   textDecoration: 'none',
-                  boxShadow: '0 4px 12px rgba(0, 122, 255, 0.35)',
+                  boxShadow: '0 4px 12px rgba(2, 132, 199, 0.3)',
                 }}
               >
                 <span>📜</span>

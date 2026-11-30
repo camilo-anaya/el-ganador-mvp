@@ -141,17 +141,12 @@ export default function DesktopSidebar() {
             <span>📜</span> Marco Legal &amp; Coljuegos
           </Link>
 
-          {/* 2. CERTIFICADO MATEMÁTICO - PÁGINA NATIVA COMPLETA Y ORGANIZADA */}
+          {/* 2. CÁLCULO MATEMÁTICO */}
           <Link
             href="/certificado-matematico"
             className={`toc-link ${pathname === '/certificado-matematico' ? 'active' : ''}`}
-            style={{
-              borderColor: pathname === '/certificado-matematico' ? '#d4af37' : 'transparent',
-              color: pathname === '/certificado-matematico' ? '#f5b82e' : 'inherit',
-              fontWeight: pathname === '/certificado-matematico' ? 800 : 'inherit',
-            }}
           >
-            <span>📐</span> Certificado Matemático
+            <span>📐</span> Cálculo Matemático
           </Link>
 
           {/* 3. TÉRMINOS Y CONDICIONES */}

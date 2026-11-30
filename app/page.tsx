@@ -2075,8 +2075,10 @@ export default function CompactWhiteMarketplacePage() {
               <Link href="/empresario/marco-legal" onClick={() => setShowMobileMenu(false)} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '10px', textDecoration: 'none', color: '#f5b82e', fontWeight: 700 }}>
                 <span>📜</span> Marco Legal &amp; Coljuegos
               </Link>
-              {/* RECUADRO CERTIFICADO MATEMÁTICO EN LA TABLA/MENÚ IZQUIERDO */}
-              <MathematicalCertificateCard />
+              {/* ENLACE LIMPIO A CÁLCULO MATEMÁTICO */}
+              <Link href="/certificado-matematico" onClick={() => setShowMobileMenu(false)} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '10px', textDecoration: 'none', color: 'inherit', fontWeight: 600 }}>
+                <span>📐</span> Cálculo Matemático
+              </Link>
             </nav>
 
             {/* Botón Cerrar Sesión en el menú móvil */}

@@ -23224,17 +23224,17 @@ html[data-theme='dark'] .profile-card-premium {
 
 /* =========================================================
    PÁGINA OFICIAL DE AUDITORÍA MATEMÁTICA Y CRIPTOGRÁFICA
-   Diseño institucional blindado, sin franja superior blanca
-   y con márgenes, padding y organización impecable
+   Diseño institucional en MODO CLARO (Default / Light Mode),
+   franja superior blanca organizada y márgenes protegidos
    ========================================================= */
 .cert-audit-view,
 html[data-theme='light'] .cert-audit-view,
 [data-theme='light'] .cert-audit-view,
 [data-theme='light'] .cert-audit-view .desktop-workspace-grid,
 [data-theme='light'] .cert-audit-view .app-scroll-canvas {
-  background: #070a12 !important;
-  background-color: #070a12 !important;
-  color: #ffffff !important;
+  background: #f8fafc !important;
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
 }
 
 .cert-audit-topbar {
@@ -23244,22 +23244,22 @@ html[data-theme='light'] .cert-audit-view,
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  padding: 12px 20px !important;
-  background: #080d1a !important;
-  background-color: #080d1a !important;
-  border-bottom: 2px solid #d4af37 !important;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6) !important;
-  color: #ffffff !important;
+  padding: 10px 20px !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05) !important;
+  color: #0f172a !important;
   box-sizing: border-box !important;
 }
 
 @media (max-width: 768px) {
   .cert-audit-topbar {
-    padding-top: calc(env(safe-area-inset-top, 0px) + 10px) !important;
-    padding-bottom: 10px !important;
+    padding-top: calc(env(safe-area-inset-top, 0px) + 8px) !important;
+    padding-bottom: 8px !important;
     padding-left: 14px !important;
     padding-right: 14px !important;
-    min-height: calc(env(safe-area-inset-top, 0px) + 54px) !important;
+    min-height: calc(env(safe-area-inset-top, 0px) + 52px) !important;
   }
 }
 
@@ -23280,19 +23280,19 @@ html[data-theme='light'] .cert-audit-view,
 .cert-audit-card {
   width: 100% !important;
   box-sizing: border-box !important;
-  border-radius: 18px !important;
+  border-radius: 16px !important;
   padding: 24px 22px !important;
   margin-bottom: 20px !important;
-  border: 1.5px solid rgba(212, 175, 55, 0.35) !important;
-  background: linear-gradient(145deg, #0d1527 0%, #060b14 100%) !important;
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.5) !important;
-  color: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  background: #ffffff !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04) !important;
+  color: #0f172a !important;
 }
 
 @media (max-width: 768px) {
   .cert-audit-card {
     padding: 18px 16px !important;
-    border-radius: 16px !important;
+    border-radius: 14px !important;
     margin-bottom: 16px !important;
   }
 }
@@ -23301,11 +23301,47 @@ html[data-theme='light'] .cert-audit-view,
 .cert-audit-card h2,
 .cert-audit-card h3 {
   letter-spacing: -0.2px !important;
-  color: #ffffff !important;
+  color: #0f172a !important;
 }
 
 .cert-audit-card p,
 .cert-audit-card li {
-  color: #cbd5e1 !important;
+  color: #334155 !important;
   line-height: 1.6 !important;
+}
+
+/* Soporte condicional si el usuario voluntariamente activa tema oscuro */
+html[data-theme='dark'] .cert-audit-view,
+[data-theme='dark'] .cert-audit-view,
+[data-theme='dark'] .cert-audit-view .desktop-workspace-grid,
+[data-theme='dark'] .cert-audit-view .app-scroll-canvas {
+  background: #070a12 !important;
+  background-color: #070a12 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme='dark'] .cert-audit-topbar,
+[data-theme='dark'] .cert-audit-topbar {
+  background: #080d1a !important;
+  background-color: #080d1a !important;
+  border-bottom: 2px solid #d4af37 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme='dark'] .cert-audit-card,
+[data-theme='dark'] .cert-audit-card {
+  background: linear-gradient(145deg, #0d1527 0%, #060b14 100%) !important;
+  border: 1.5px solid rgba(212, 175, 55, 0.35) !important;
+  color: #ffffff !important;
+}
+
+html[data-theme='dark'] .cert-audit-card h1,
+html[data-theme='dark'] .cert-audit-card h2,
+html[data-theme='dark'] .cert-audit-card h3 {
+  color: #ffffff !important;
+}
+
+html[data-theme='dark'] .cert-audit-card p,
+html[data-theme='dark'] .cert-audit-card li {
+  color: #cbd5e1 !important;
 }

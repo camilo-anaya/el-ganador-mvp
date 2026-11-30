@@ -81,6 +81,7 @@ export default function PwaInstallBanner() {
 
   return (
     <div
+      className="pwa-install-banner"
       style={{
         position: "fixed",
         bottom: "16px",
@@ -88,17 +89,18 @@ export default function PwaInstallBanner() {
         transform: "translateX(-50%)",
         width: "calc(100% - 32px)",
         maxWidth: "420px",
-        background: "linear-gradient(135deg, rgba(3, 40, 26, 0.97) 0%, rgba(2, 24, 15, 0.98) 100%)",
-        border: "1.2px solid rgba(226, 176, 74, 0.55)",
+        background: "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
+        border: "1.5px solid rgba(255, 255, 255, 0.4)",
         borderRadius: "16px",
         padding: "12px 14px",
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
         gap: "12px",
-        boxShadow: "0 10px 30px rgba(0, 0, 0, 0.65), 0 0 15px rgba(226, 176, 74, 0.2)",
+        boxShadow: "0 10px 30px rgba(2, 132, 199, 0.5), 0 4px 14px rgba(0, 0, 0, 0.25)",
         zIndex: 99999,
         backdropFilter: "blur(12px)",
+        color: "#ffffff",
         animation: "pwaSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1)",
       }}
     >
@@ -106,6 +108,17 @@ export default function PwaInstallBanner() {
         @keyframes pwaSlideUp {
           from { transform: translate(-50%, 40px); opacity: 0; }
           to { transform: translate(-50%, 0); opacity: 1; }
+        }
+        .pwa-install-banner,
+        .pwa-install-banner span,
+        .pwa-install-banner strong,
+        .pwa-install-banner div {
+          color: #ffffff !important;
+          -webkit-text-fill-color: #ffffff !important;
+        }
+        .pwa-install-banner .pwa-install-btn {
+          color: #0284c7 !important;
+          -webkit-text-fill-color: #0284c7 !important;
         }
       `}</style>
 
@@ -119,17 +132,18 @@ export default function PwaInstallBanner() {
           borderRadius: "10px",
           objectFit: "cover",
           boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
-          flexShrink: 0
+          border: "1px solid rgba(255, 255, 255, 0.5)",
+          flexShrink: 0,
         }}
       />
 
       {/* Texto Descriptivo */}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: "12.5px", fontWeight: "900", color: "#fde68a", display: "flex", alignItems: "center", gap: "6px" }}>
+        <div style={{ fontSize: "13px", fontWeight: 900, color: "#ffffff", display: "flex", alignItems: "center", gap: "6px" }}>
           <span>Instalar El Ganador</span>
-          <span style={{ fontSize: "9px", background: "rgba(16, 185, 129, 0.2)", color: "#6ee7b7", padding: "1px 5px", borderRadius: "4px" }}>OFICIAL</span>
+          <span style={{ fontSize: "9px", background: "rgba(255, 255, 255, 0.25)", color: "#ffffff", border: "1px solid rgba(255, 255, 255, 0.5)", padding: "1px 5px", borderRadius: "4px", fontWeight: 900 }}>OFICIAL</span>
         </div>
-        <div style={{ fontSize: "11px", color: "#cbd5e1", marginTop: "2px", lineHeight: "1.3" }}>
+        <div style={{ fontSize: "11px", color: "#ffffff", marginTop: "2px", lineHeight: "1.3", opacity: 0.95 }}>
           {isIos ? (
             <span>Toca <strong>Compartir ⎋</strong> y luego <strong>«Agregar a Inicio» ⊞</strong></span>
           ) : (
@@ -139,22 +153,23 @@ export default function PwaInstallBanner() {
       </div>
 
       {/* Botón de Acción o Cerrar */}
-      <div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
         {!isIos && deferredPrompt && (
           <button
             type="button"
             onClick={handleInstallClick}
+            className="pwa-install-btn"
             style={{
-              background: "linear-gradient(135deg, #f5b82e 0%, #c58b1f 100%)",
-              color: "#0f172a",
+              background: "#ffffff",
+              color: "#0284c7",
               border: "none",
               borderRadius: "999px",
-              padding: "7px 13px",
-              fontSize: "11.5px",
-              fontWeight: "900",
+              padding: "7px 14px",
+              fontSize: "12px",
+              fontWeight: 900,
               cursor: "pointer",
-              boxShadow: "0 2px 8px rgba(245, 184, 46, 0.4)",
-              whiteSpace: "nowrap"
+              boxShadow: "0 2px 8px rgba(0, 0, 0, 0.2)",
+              whiteSpace: "nowrap",
             }}
           >
             Instalar
@@ -164,13 +179,20 @@ export default function PwaInstallBanner() {
           type="button"
           onClick={handleDismiss}
           style={{
-            background: "none",
+            background: "rgba(255, 255, 255, 0.2)",
             border: "none",
-            color: "#94a3b8",
-            fontSize: "16px",
+            borderRadius: "50%",
+            width: "28px",
+            height: "28px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            color: "#ffffff",
+            fontSize: "14px",
             fontWeight: "700",
             cursor: "pointer",
-            padding: "4px 6px"
+            padding: 0,
+            flexShrink: 0,
           }}
           aria-label="Cerrar aviso de instalación"
         >
