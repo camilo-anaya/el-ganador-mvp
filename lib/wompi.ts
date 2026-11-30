@@ -39,8 +39,8 @@ export function createWompiCheckoutUrl({ requestUrl, reference, amountInCents }:
   if (!integritySecret.startsWith(expectedIntegrityPrefix) || !eventsSecret.startsWith(expectedEventsPrefix)) {
     throw new Error("Las llaves de Wompi pertenecen a ambientes distintos. Usa todas las llaves de prueba o todas las de producción.");
   }
-  if (environment === "prod" && process.env.NODE_ENV !== "production") {
-    throw new Error("No se permiten cobros reales desde el entorno local. Usa las llaves de prueba de Wompi.");
+  if (environment === "prod" && process.env.NODE_ENV !== "production" && process.env.ALLOW_PROD_PAYMENTS !== "true") {
+    throw new Error("No se permiten cobros reales desde el entorno local. Usa las llaves de prueba de Wompi o define ALLOW_PROD_PAYMENTS=true.");
   }
 
   const configuredAppUrl = process.env.APP_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "";
