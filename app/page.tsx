@@ -830,7 +830,7 @@ export default function CompactWhiteMarketplacePage() {
   }, [activeSponsorAds]);
 
   const currentAdTheme = VIBRANT_AD_THEMES[safeAdIndex % VIBRANT_AD_THEMES.length];
-  const { theme, setThemePreference, toggleTheme } = useTheme();
+  const { theme } = useTheme();
 
   // Controladores táctiles y de avance / retroceso para el Carrusel de Patrocinadores
   const adTouchStartX = useRef<number | null>(null);
@@ -1765,31 +1765,6 @@ export default function CompactWhiteMarketplacePage() {
 
         {/* Acciones de la barra superior */}
         <div className="topbar-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {/* BOTÓN RÁPIDO DE CAMBIO DE TEMA CLARO / OSCURO */}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-            title={theme === 'dark' ? 'Activar modo claro' : 'Activar modo oscuro'}
-            className="theme-toggle-btn"
-            style={{
-              background: theme === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)',
-              border: theme === 'dark' ? '1px solid rgba(255, 255, 255, 0.2)' : '1px solid rgba(0, 0, 0, 0.1)',
-              borderRadius: '50%',
-              width: '34px',
-              height: '34px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              fontSize: '16px',
-              padding: 0,
-              color: theme === 'dark' ? '#ffffff' : '#000000',
-              transition: 'all 0.2s ease',
-            }}
-          >
-            {theme === 'dark' ? '☀️' : '🌙'}
-          </button>
           {isBusinessSession && (
             <Link
               href="/empresario"
@@ -2060,7 +2035,7 @@ export default function CompactWhiteMarketplacePage() {
               <Link href="/favoritos" onClick={() => setShowMobileMenu(false)} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '10px', textDecoration: 'none', color: 'inherit', fontWeight: 600 }}>
                 <span>⭐</span> Mis Favoritos & Seguidos
               </Link>
-              <Link href="/sorteo-en-vivo?fullscreen=1" onClick={() => setShowMobileMenu(false)} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '10px', textDecoration: 'none', color: 'inherit', fontWeight: 600 }}>
+              <Link href="/sorteo-en-vivo" onClick={() => setShowMobileMenu(false)} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '10px', textDecoration: 'none', color: 'inherit', fontWeight: 600 }}>
                 <span>🎱</span> Sorteo en Vivo (SHA-256)
               </Link>
               <Link href="/todos-los-sorteos" onClick={() => setShowMobileMenu(false)} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '10px', textDecoration: 'none', color: 'inherit', fontWeight: 600 }}>
@@ -2652,12 +2627,12 @@ export default function CompactWhiteMarketplacePage() {
         <section id="estacion-en-vivo" className="station-block-premium station-live" aria-label="Sorteos en vivo">
           <div className="compact-section-title">
             <h2>🔴 Sorteos en Vivo</h2>
-            <Link className="see-all-link" href="/sorteo-en-vivo?fullscreen=1">Ver todos →</Link>
+            <Link className="see-all-link" href="/sorteo-en-vivo">Ver todos →</Link>
           </div>
 
                     <DesktopScrollStrip ariaLabel="Salas en vivo">
             {liveRoomsList.map((room) => (
-              <Link className="mini-live-card live-dark-luxury" href={`/sorteo-en-vivo?draw=${room.id}&fullscreen=1`} key={room.id}>
+              <Link className="mini-live-card live-dark-luxury" href={`/sorteo-en-vivo?draw=${room.id}`} key={room.id}>
                 <div className="mini-live-visual">
                   <img src={room.image || '/galeria-premios-el-ganador-realista.jpg'} alt={room.title} loading="lazy" />
                   <div className="mini-live-overlay-badges">

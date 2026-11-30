@@ -998,10 +998,7 @@ export default function LiveDrawDemoPage() {
     if (forceRuleta) {
       setMode("ruleta");
     }
-    const autoFullscreen = params.get("fullscreen") === "1" || params.get("demo") === "1" || params.get("envivo") === "1" || params.get("live") === "1";
-    if (autoFullscreen) {
-      enterCinemaFullscreen();
-    }
+    // Fullscreen no se activa al ingresar a la página; únicamente se activa cuando se pulsa "( ver simulación )"
     try {
       const savedTicket = localStorage.getItem("eg_client_ticket");
       if (savedTicket) setUserTicketNumber(savedTicket);
@@ -1038,9 +1035,6 @@ export default function LiveDrawDemoPage() {
             data.draws[0];
           if (targetDraw) {
             switchLiveDraw(targetDraw);
-            if (Boolean(targetDraw.live) || autoFullscreen) {
-              enterCinemaFullscreen();
-            }
           }
         }
       })
@@ -4289,7 +4283,10 @@ export default function LiveDrawDemoPage() {
                   <button
                     type="button"
                     className="btnClientSimulation"
-                    onClick={() => playDemo()}
+                    onClick={() => {
+                      enterCinemaFullscreen();
+                      playDemo();
+                    }}
                   >
                     ▶ Ver simulación del sorteo
                   </button>
@@ -4397,7 +4394,7 @@ export default function LiveDrawDemoPage() {
             <button
               type="button"
               className="btnDemoTestMode"
-              onClick={() => { triggerHaptic([25, 15, 25]); playDemo(); }}
+              onClick={() => { triggerHaptic([25, 15, 25]); enterCinemaFullscreen(); playDemo(); }}
               onTouchStart={() => triggerHaptic(15)}
               disabled={phase === "spinning"}
               title="Probar demostración del sorteo en modo de prueba"
