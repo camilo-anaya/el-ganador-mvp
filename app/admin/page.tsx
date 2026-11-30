@@ -79,6 +79,7 @@ export default function AdminPage() {
   const [authBusy, setAuthBusy] = useState(false);
   const [renewBusy, setRenewBusy] = useState(false);
   const [renewError, setRenewError] = useState("");
+  const [isDemoMode, setIsDemoMode] = useState(false);
   const [form, setForm] = useState({ displayName: "Admin Tienda XYZ", email: "admin@tiendaxyz.com", password: "Demo123456*", businessName: "", category: "", city: "", description: "", plan: "", entityType: "natural", legalName: "", taxId: "", identityNumber: "", phone: "", address: "" });
   const [identityDocument, setIdentityDocument] = useState<File | null>(null);
   const [rutDocument, setRutDocument] = useState<File | null>(null);
@@ -386,6 +387,7 @@ export default function AdminPage() {
     else if (requestedTab === "perfil" || requestedTab === "cuenta" || requestedTab === "configuracion") setTab("Mi Perfil & Cuenta");
     const requestedPlan = params.get("plan");
     if (requestedPlan && Object.hasOwn(availablePlans, requestedPlan)) setForm((current) => ({ ...current, plan: requestedPlan }));
+    if (params.get("demo") === "1" || params.get("tier") === "demo") setIsDemoMode(true);
     fetch("/api/auth/me?role=business", { cache: "no-store" }).then(async (r) => {
       const data = await r.json() as { account?: Account };
       if (!active) return;
@@ -643,6 +645,7 @@ export default function AdminPage() {
       } else {
         const body = new FormData();
         Object.entries({ ...form, displayName: form.legalName, role: "business" }).forEach(([key, value]) => body.set(key, value));
+        if (isDemoMode) body.set("demoOnly", "true");
         if (identityDocument) body.set("identityDocument", identityDocument);
         if (rutDocument) body.set("rutDocument", rutDocument);
         if (chamberDocument) body.set("chamberDocument", chamberDocument);
@@ -651,7 +654,7 @@ export default function AdminPage() {
       }
       const response = await fetch(`/api/auth/${mode === "login" ? "login" : "register"}`, { method: "POST", headers, body: requestBody });
       const data = await response.json() as { account?: Account; checkoutUrl?: string; error?: string };
-      if (response.ok && data.checkoutUrl) {
+      if (response.ok && data.checkoutUrl && !isDemoMode) {
         window.location.assign(data.checkoutUrl);
         return;
       }
@@ -890,9 +893,29 @@ export default function AdminPage() {
                   {plan.liveDrawTools && <li><span>✓</span><div>Microjuegos El Ganador: balotas y ruleta personalizable para 10, 20, 30, 40 o 50 participantes · <b>{plan.liveDrawTools.annualQuota} usos de la herramienta al año</b></div></li>}
                   {plan.features.map((feature) => <li key={feature}><span>✓</span><div>{feature}</div></li>)}
                 </ul>
-                <button type="button" className="businessPlanSelectButton" aria-pressed={form.plan === planId} onClick={() => setForm({ ...form, plan: planId })}>
-                  {form.plan === planId ? "Plan elegido ✓" : "Elegir este plan"}
-                </button>
+                <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "12px" }}>
+                  <button
+                    type="button"
+                    className="businessPlanSelectButton"
+                    style={{
+                      background: form.plan === planId && isDemoMode ? "#10b981" : "rgba(16, 185, 129, 0.12)",
+                      color: form.plan === planId && isDemoMode ? "#fff" : "#059669",
+                      border: "1.5px solid #10b981",
+                      fontWeight: 700
+                    }}
+                    onClick={() => { setForm({ ...form, plan: planId }); setIsDemoMode(true); }}
+                  >
+                    {form.plan === planId && isDemoMode ? "Demo Gratis Elegida ✓" : `🧪 Probar Demo Gratis (${plan.name})`}
+                  </button>
+                  <button
+                    type="button"
+                    className="businessPlanSelectButton"
+                    aria-pressed={form.plan === planId && !isDemoMode}
+                    onClick={() => { setForm({ ...form, plan: planId }); setIsDemoMode(false); }}
+                  >
+                    {form.plan === planId && !isDemoMode ? "Plan Oficial Elegido ✓" : `⚡ Activar Oficial (${money(plan.subscriptionPrice)})`}
+                  </button>
+                </div>
               </article>
             ))}
           </div>
@@ -1032,8 +1055,48 @@ export default function AdminPage() {
             <label>Correo electrónico<input required type="email" autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
             <label>Contraseña<input required type="password" autoComplete="current-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
           </>}
+          {mode === "register" && selectedBusinessPlan && (
+            <div style={{ margin: "14px 0", padding: "10px 14px", background: isDemoMode ? "rgba(16, 185, 129, 0.08)" : "rgba(0, 122, 255, 0.08)", borderRadius: "10px", border: `1.5px solid ${isDemoMode ? "#10b981" : "#007AFF"}` }}>
+              <div style={{ display: "flex", gap: "8px", alignItems: "center", justifyContent: "space-between" }}>
+                <strong style={{ fontSize: "12px", color: isDemoMode ? "#065f46" : "#004085" }}>
+                  {isDemoMode ? "🧪 Modo Prueba Gratuita (Sin Costo)" : "⚡ Modo Plan Oficial (En Vivo)"}
+                </strong>
+                <button
+                  type="button"
+                  onClick={() => setIsDemoMode(!isDemoMode)}
+                  style={{
+                    padding: "3px 8px",
+                    fontSize: "11px",
+                    fontWeight: 700,
+                    borderRadius: "6px",
+                    cursor: "pointer",
+                    background: isDemoMode ? "#007AFF" : "#10b981",
+                    color: "#fff",
+                    border: "none"
+                  }}
+                >
+                  {isDemoMode ? "Cambiar a Plan Oficial Wompi" : "Cambiar a Demo Gratis"}
+                </button>
+              </div>
+              <p style={{ margin: "4px 0 0", fontSize: "11px", color: "#4b5563" }}>
+                {isDemoMode
+                  ? "Explora el panel, la balotera 3D y el CRM sin costo ni tarjeta de crédito."
+                  : "Acceso inmediato para publicar rifas y recibir ventas reales ante Coljuegos."}
+              </p>
+            </div>
+          )}
           {authError && <p className="portalError" role="alert">{authError}</p>}
-          {mode === "register" && <button className="portalPrimary premiumSubmit" disabled={!selectedBusinessPlan || authBusy}>{authBusy ? "Un momento…" : selectedBusinessPlan ? (selectedBusinessPlan.demoOnly ? "Crear demo gratis →" : "Continuar al pago con Wompi · " + selectedBusinessPlan.name + " →") : "Elige un plan en la página siguiente"}</button>}
+          {mode === "register" && (
+            <button className="portalPrimary premiumSubmit" disabled={!selectedBusinessPlan || authBusy}>
+              {authBusy
+                ? "Un momento…"
+                : selectedBusinessPlan
+                ? isDemoMode || selectedBusinessPlan.demoOnly
+                  ? `🧪 Iniciar Prueba Demo Gratis · ${selectedBusinessPlan.name} →`
+                  : `Continuar al pago con Wompi · ${selectedBusinessPlan.name} →`
+                : "Elige un plan en la página siguiente"}
+            </button>
+          )}
           {mode === "login" && <button className="portalPrimary premiumSubmit" disabled={authBusy}>{authBusy ? "Un momento…" : <>Entrar al panel <span>→</span></>}</button>}
         </form>
 
@@ -1124,6 +1187,48 @@ export default function AdminPage() {
           </button>
         </div>
       </header>
+
+      {(!account.plan_expires_at || plan?.demoOnly || account.plan === "gratis") && (
+        <aside style={{
+          background: "linear-gradient(90deg, #064e3b 0%, #047857 100%)",
+          color: "#fff",
+          padding: "10px 20px",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "12px",
+          boxShadow: "0 2px 8px rgba(0,0,0,0.15)"
+        }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <span style={{ fontSize: "18px" }}>🧪</span>
+            <div>
+              <strong style={{ fontSize: "13px" }}>Estás en la Demo Gratuita de El Ganador ({plan?.name ? `Plan ${plan.name}` : "Prueba"})</strong>
+              <p style={{ margin: 0, fontSize: "12px", opacity: 0.9 }}>
+                Explora el CRM, la balotera 3D y crea borradores sin costo. ¿Listo para publicar rifas reales y recibir pagos ante Coljuegos?
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={renewPlan}
+            disabled={renewBusy}
+            style={{
+              padding: "7px 16px",
+              background: "#f59e0b",
+              color: "#000",
+              border: "none",
+              borderRadius: "8px",
+              fontWeight: 800,
+              fontSize: "12px",
+              cursor: "pointer",
+              boxShadow: "0 2px 6px rgba(0,0,0,0.2)"
+            }}
+          >
+            {renewBusy ? "Abriendo Wompi..." : "⚡ Activar Plan Oficial con Wompi →"}
+          </button>
+        </aside>
+      )}
 
       <div className="adminWorkspaceLayout">
         <aside className="adminSidebar">

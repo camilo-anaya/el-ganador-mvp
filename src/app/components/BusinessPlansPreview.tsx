@@ -60,13 +60,15 @@ export default function BusinessPlansPreview() {
         <span className="businessPricingBadge">3 planes pagos · valores en COP</span>
       </header>
 
-      <div className="businessTrialCard">
+      <div className="businessTrialCard" style={{ background: "linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(0, 122, 255, 0.08) 100%)", borderColor: "rgba(16, 185, 129, 0.4)" }}>
         <div>
-          <p className="portalEyebrow">PRUEBA GRATUITA · DEMO DEL PANEL</p>
+          <p className="portalEyebrow" style={{ color: "#059669" }}>PRUEBA GRATUITA · DEMO EN TODOS LOS PLANES</p>
           <strong>Conoce El Ganador sin costo</strong>
-          <p>Prepara borradores y explora el panel. La demo no permite publicar rifas reales ni recibir ventas.</p>
+          <p>Explora cualquiera de nuestros planes en modo demo. Conoce la balotera 3D, el CRM y el panel de sorteos antes de pagar.</p>
         </div>
-        <a className="businessDemoLink" href="/admin?mode=register&plan=gratis#planes">Ver demo gratis <span aria-hidden="true">→</span></a>
+        <a className="businessDemoLink" style={{ background: "#059669", color: "#fff" }} href="/admin?mode=register&plan=pro&demo=1#planes">
+          🧪 Probar Demo Gratis <span aria-hidden="true">→</span>
+        </a>
       </div>
 
       <div className="businessPricingCards">
@@ -75,7 +77,12 @@ export default function BusinessPlansPreview() {
           return (
             <article key={planId} className="businessPricingCard">
               <div className="businessPricingIdentity">
-                <div className="businessPricingCardTop"><span>{plan.name}</span></div>
+                <div className="businessPricingCardTop">
+                  <span>{plan.name}</span>
+                  <span style={{ fontSize: "11px", fontWeight: 700, color: "#059669", background: "rgba(16, 185, 129, 0.12)", padding: "2px 8px", borderRadius: "12px" }}>
+                    Demo Gratis Disponible
+                  </span>
+                </div>
                 <p className="businessPricingTagline">{plan.tagline}</p>
                 <div className="businessPricingPrice">
                   <strong>{money(plan.subscriptionPrice)}</strong>
@@ -99,9 +106,28 @@ export default function BusinessPlansPreview() {
                 {plan.liveDrawTools && <li><span aria-hidden="true">✓</span><div>Balotas y ruleta personalizable para 10, 20, 30, 40 o 50 participantes · <b>{plan.liveDrawTools.annualQuota} usos al año</b></div></li>}
                 {plan.features.map((feature) => <li key={feature}><span aria-hidden="true">✓</span><div>{feature}</div></li>)}
               </ul>
-              <a className="businessPlanSelectButton" href={`/admin?mode=register&plan=${planId}#planes`}>
-                Elegir {plan.name} <span aria-hidden="true">→</span>
-              </a>
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "16px" }}>
+                <a
+                  className="businessPlanSelectButton"
+                  style={{
+                    background: "rgba(16, 185, 129, 0.1)",
+                    color: "#059669",
+                    border: "1.5px solid #10b981",
+                    fontWeight: 700,
+                    textAlign: "center"
+                  }}
+                  href={`/admin?mode=register&plan=${planId}&demo=1#planes`}
+                >
+                  🧪 Probar Demo Gratis
+                </a>
+                <a
+                  className="businessPlanSelectButton"
+                  style={{ textAlign: "center" }}
+                  href={`/admin?mode=register&plan=${planId}#planes`}
+                >
+                  ⚡ Activar {plan.name} Oficial <span aria-hidden="true">→</span>
+                </a>
+              </div>
             </article>
           );
         })}
