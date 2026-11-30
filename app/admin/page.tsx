@@ -1918,16 +1918,20 @@ export default function AdminPage() {
 
               <div className="subBillingSummary">
                 <div className="billingLine">
-                  <span>Costo anual contratado:</span>
-                  <strong>$ 390.000 COP / año</strong>
+                  <span>Plan actual contratado:</span>
+                  <strong>{plan?.name ? `Plan ${plan.name} (${money(plan.subscriptionPrice)} ${plan.subscriptionPeriod})` : "$ 39.000 COP / mes"}</strong>
                 </div>
                 <div className="billingLine">
-                  <span>Método de cobro por adelantado:</span>
-                  <strong>Visa •••• 4821</strong>
+                  <span>Cupo anual según Coljuegos:</span>
+                  <strong style={{ color: "#007AFF" }}>{plan?.rafflesPerYear ? `${plan.rafflesPerYear} rifas al año · Comisión 10%` : "Hasta 15 rifas al año"}</strong>
                 </div>
                 <div className="billingLine">
-                  <span>Renovación automática:</span>
-                  <strong style={{ color: "#007AFF" }}>Activada (Débito Anual por Adelantado)</strong>
+                  <span>Método de pago habilitado:</span>
+                  <strong>Wompi (Bancolombia, Nequi, PSE y Tarjetas)</strong>
+                </div>
+                <div className="billingLine">
+                  <span>Renovación de suscripción:</span>
+                  <strong style={{ color: "#007AFF" }}>Activa mensual</strong>
                 </div>
               </div>
 
@@ -1935,9 +1939,10 @@ export default function AdminPage() {
                 <button
                   type="button"
                   className="btnSubRenew profile"
-                  onClick={handleAdminRenewProfile}
+                  onClick={renewPlan}
+                  disabled={renewBusy}
                 >
-                  🔄 Renovar Plan Inmediatamente (+1 Año)
+                  {renewBusy ? "Abriendo Wompi..." : "🔄 Renovar o Extender Plan con Wompi"}
                 </button>
                 <button
                   type="button"
