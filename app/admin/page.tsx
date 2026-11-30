@@ -959,7 +959,7 @@ export default function AdminPage() {
               <div className="businessTechModes"><span>🎱 Balotas digitales</span><span>🎡 Ruleta del local</span></div>
               <small>Acceso según el plan: {liveDrawPlanSummary}. El cupo de la herramienta no reemplaza la autorización de cada rifa.</small>
             </div>
-            <a className="businessTechLink" href="/sorteo-en-vivo">Conocer la demo <span>↗</span></a>
+            <a className="businessTechLink" href="/sorteo-en-vivo?demo=1&fullscreen=1">Conocer la demo (Pantalla Completa) <span>↗</span></a>
             <p className="businessTechDisclosure">La demo es visual. El motor verificable y los pagos para rifas reales aún no están conectados.</p>
           </section>
           <div className="businessPlanContinue">
@@ -1226,7 +1226,7 @@ export default function AdminPage() {
           >
             <span>🛍️ Mis Compras ({myPurchases.length || 3})</span>
           </button>
-          <a className="adminHeaderLiveBtn portalTextLink" href="/sorteo-en-vivo">
+          <a className="adminHeaderLiveBtn portalTextLink" href="/sorteo-en-vivo?demo=1&fullscreen=1">
             <span>🔴 Balotera 3D en Vivo</span>
           </a>
           <a className="adminHeaderLink portalTextLink" href="/verificar">
@@ -1397,7 +1397,7 @@ export default function AdminPage() {
 
             <div className="adminNavGroupTitle">Sorteo en Vivo</div>
             {plan?.liveDrawTools ? (
-              <a href="/sorteo-en-vivo" className="adminNavItem" style={{ color: "#dc2626", fontWeight: "800" }}>
+              <a href="/sorteo-en-vivo?demo=1&fullscreen=1" className="adminNavItem" style={{ color: "#dc2626", fontWeight: "800" }}>
                 <span className="adminNavIcon">🎱</span>
                 <span className="adminNavLabel">Sorteo en Vivo 3D</span>
                 <span className="adminNavBadgeLive">EN VIVO</span>
@@ -1441,7 +1441,7 @@ export default function AdminPage() {
             </button>
           ))}
           <a
-            href="/sorteo-en-vivo"
+            href="/sorteo-en-vivo?demo=1&fullscreen=1"
             className="adminMobileTabBtn"
             style={{ color: "#dc2626", fontWeight: "800" }}
           >
@@ -1500,7 +1500,7 @@ export default function AdminPage() {
                     <span>👥</span> Base de Clientes (1.593)
                   </button>
                   <a
-                    href="/sorteo-en-vivo"
+                    href="/sorteo-en-vivo?demo=1&fullscreen=1"
                     className="adminBtnHeroOutline"
                     style={{ background: "rgba(220, 38, 38, 0.2)", borderColor: "rgba(248, 113, 113, 0.4)" }}
                   >
@@ -1674,7 +1674,7 @@ export default function AdminPage() {
                                   ✏️ Editar
                                 </button>
                                 <a
-                                  href="/sorteo-en-vivo"
+                                  href="/sorteo-en-vivo?demo=1&fullscreen=1"
                                   className="adminBtnTableLive"
                                 >
                                   🎱 Balotera
@@ -2356,7 +2356,7 @@ export default function AdminPage() {
 
                     <div className="purchaseItemActions">
                       <a
-                        href="/sorteo-en-vivo"
+                        href="/sorteo-en-vivo?demo=1&fullscreen=1"
                         className="btnPurchaseAction primary"
                         title="Ver transmisión en vivo con la balotera 3D"
                       >
@@ -2707,8 +2707,8 @@ export default function AdminPage() {
               <h2>Audiencia, Espectadores y Rating en Vivo</h2>
               <p>Monitoreo segundo a segundo de cuántas personas se unen a las transmisiones y cómo se calcula su permanencia.</p>
             </div>
-            <a href="/sorteo-en-vivo" className="portalPrimary" style={{ textDecoration: "none" }}>
-              🔴 Abrir Sala de Sorteos 3D →
+            <a href="/sorteo-en-vivo?demo=1&fullscreen=1" className="portalPrimary" style={{ textDecoration: "none" }}>
+              🔴 Abrir Sala de Sorteos 3D (Pantalla Completa) →
             </a>
           </div>
 

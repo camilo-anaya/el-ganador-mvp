@@ -2060,7 +2060,7 @@ export default function CompactWhiteMarketplacePage() {
               <Link href="/favoritos" onClick={() => setShowMobileMenu(false)} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '10px', textDecoration: 'none', color: 'inherit', fontWeight: 600 }}>
                 <span>⭐</span> Mis Favoritos & Seguidos
               </Link>
-              <Link href="/sorteo-en-vivo" onClick={() => setShowMobileMenu(false)} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '10px', textDecoration: 'none', color: 'inherit', fontWeight: 600 }}>
+              <Link href="/sorteo-en-vivo?fullscreen=1" onClick={() => setShowMobileMenu(false)} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '10px', textDecoration: 'none', color: 'inherit', fontWeight: 600 }}>
                 <span>🎱</span> Sorteo en Vivo (SHA-256)
               </Link>
               <Link href="/todos-los-sorteos" onClick={() => setShowMobileMenu(false)} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '10px', textDecoration: 'none', color: 'inherit', fontWeight: 600 }}>
@@ -2652,12 +2652,12 @@ export default function CompactWhiteMarketplacePage() {
         <section id="estacion-en-vivo" className="station-block-premium station-live" aria-label="Sorteos en vivo">
           <div className="compact-section-title">
             <h2>🔴 Sorteos en Vivo</h2>
-            <Link className="see-all-link" href="/sorteo-en-vivo">Ver todos →</Link>
+            <Link className="see-all-link" href="/sorteo-en-vivo?fullscreen=1">Ver todos →</Link>
           </div>
 
                     <DesktopScrollStrip ariaLabel="Salas en vivo">
             {liveRoomsList.map((room) => (
-              <Link className="mini-live-card live-dark-luxury" href="/sorteo-en-vivo" key={room.id}>
+              <Link className="mini-live-card live-dark-luxury" href={`/sorteo-en-vivo?draw=${room.id}&fullscreen=1`} key={room.id}>
                 <div className="mini-live-visual">
                   <img src={room.image || '/galeria-premios-el-ganador-realista.jpg'} alt={room.title} loading="lazy" />
                   <div className="mini-live-overlay-badges">

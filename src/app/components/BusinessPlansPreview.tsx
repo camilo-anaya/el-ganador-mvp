@@ -146,7 +146,7 @@ export default function BusinessPlansPreview() {
           <div className="businessTechModes"><span><LotteryBallIcon gradientId="business-ball-mode" /> Sorteo con balotas</span><span><PrizeWheelIcon /> Ruleta personalizable</span></div>
           <small>Incluido en Pro con {plans.pro.liveDrawTools?.annualQuota} usos al año y Empresarial con {plans.empresarial.liveDrawTools?.annualQuota} usos al año.</small>
         </div>
-        <a className="businessTechLink" href="/sorteo-en-vivo">Ver la demo <span aria-hidden="true">↗</span></a>
+        <a className="businessTechLink" href="/sorteo-en-vivo?demo=1&fullscreen=1">Ver la demo (Pantalla Completa) <span aria-hidden="true">↗</span></a>
         <p className="businessTechDisclosure">La demo muestra la experiencia visual; el motor verificable para sorteos reales aún requiere integración y validaciones.</p>
       </section>
 

@@ -991,11 +991,14 @@ export default function LiveDrawDemoPage() {
     const forceViewer = params.get("viewer") === "1" || params.get("modo") === "cliente";
     if (forceViewer) {
       setIsViewerMode(true);
-      // setIsCinemaFullscreen(false);
     }
     const forceRuleta = params.get("mode") === "ruleta" || params.get("modo") === "ruleta";
     if (forceRuleta) {
       setMode("ruleta");
+    }
+    const autoFullscreen = params.get("fullscreen") === "1" || params.get("demo") === "1" || params.get("envivo") === "1" || params.get("live") === "1";
+    if (autoFullscreen) {
+      enterCinemaFullscreen();
     }
     try {
       const savedTicket = localStorage.getItem("eg_client_ticket");
@@ -1033,6 +1036,9 @@ export default function LiveDrawDemoPage() {
             data.draws[0];
           if (targetDraw) {
             switchLiveDraw(targetDraw);
+            if (Boolean(targetDraw.live) || autoFullscreen) {
+              enterCinemaFullscreen();
+            }
           }
         }
       })
@@ -1099,6 +1105,7 @@ export default function LiveDrawDemoPage() {
         const elapsedSec = ageMs / 1000;
 
         if (bc.status === "running" && phase === "ready" && elapsedSec < 56) {
+          enterCinemaFullscreen();
           playDemo();
         } else if (bc.status === "completed" && phase === "ready" && bc.selected && elapsedSec < 120) {
           const parsedSlot = bc.selected.match(/^Participante\s+(\d+)$/i)?.[1]?.padStart(2, "0") || bc.selected;
@@ -1519,12 +1526,16 @@ export default function LiveDrawDemoPage() {
     setIsCinemaFullscreen(true);
     if (typeof document !== "undefined") {
       try {
+        document.body.classList.add("isCinemaLocked");
+        document.body.style.overflow = "hidden";
         const elem = document.documentElement;
         if (!document.fullscreenElement && !(document as any).webkitFullscreenElement) {
           if (elem.requestFullscreen) {
             elem.requestFullscreen().catch(() => {});
           } else if ((elem as any).webkitRequestFullscreen) {
             (elem as any).webkitRequestFullscreen();
+          } else if ((elem as any).msRequestFullscreen) {
+            (elem as any).msRequestFullscreen();
           }
         }
       } catch {}
@@ -1535,11 +1546,15 @@ export default function LiveDrawDemoPage() {
     setIsCinemaFullscreen(false);
     if (typeof document !== "undefined") {
       try {
+        document.body.classList.remove("isCinemaLocked");
+        document.body.style.overflow = "";
         if (document.fullscreenElement || (document as any).webkitFullscreenElement) {
           if (document.exitFullscreen) {
             document.exitFullscreen().catch(() => {});
           } else if ((document as any).webkitExitFullscreen) {
             (document as any).webkitExitFullscreen();
+          } else if ((document as any).msExitFullscreen) {
+            (document as any).msExitFullscreen();
           }
         }
       } catch {}
@@ -2094,6 +2109,7 @@ export default function LiveDrawDemoPage() {
     entries: string[];
     getResolved: () => ResolvedDrawBundle | null;
   }) {
+    enterCinemaFullscreen();
     const { currentMode, currentCartonSize, currentWheelSize, entries, getResolved } = params;
     if (intervalRef.current) {
       clearInterval(intervalRef.current);
@@ -2393,7 +2409,7 @@ export default function LiveDrawDemoPage() {
       if (session.status === "running" && elapsedSec < revealStart) {
         // ¡SORTEO EN PLENO VUELO! Continuar sin detenerse en pantalla completa y en el segundo exacto real
         setIsRecoveredDraw(true);
-        setIsCinemaFullscreen(false);
+        enterCinemaFullscreen();
         setPhase("spinning");
         setShowTicketModal(false);
         setShowCelebration(false);
@@ -2469,8 +2485,8 @@ export default function LiveDrawDemoPage() {
     }
     stopWinnerVoice();
 
-    // En celulares (< 768px) mantener scroll vertical libre para ver simulación y resultados sin bloqueo
-    setIsCinemaFullscreen(false);
+    // Desplegar sorteo en pantalla completa en celulares, tablets, portátiles y PC
+    enterCinemaFullscreen();
 
     const startedAtEpochMs = Date.now();
     const startAngle = ((currentWheelAngleRef.current % 360) + 360) % 360;
@@ -4047,8 +4063,8 @@ export default function LiveDrawDemoPage() {
                 )}
               </div>
             )}
-            {/* EN MODO EMPRESARIO: Barra de ganador en el pie del escenario de pantalla completa */}
-            {!isViewerMode && isOperator && isCinemaFullscreen && phase === "winner" && winner && (
+            {/* Barra de ganador en el pie del escenario de pantalla completa */}
+            {isCinemaFullscreen && phase === "winner" && winner && (
               <div className="cinemaWinnerSpotlightBar">
                 <strong>
                   {mode === "balotas"
@@ -4065,7 +4081,7 @@ export default function LiveDrawDemoPage() {
                     exitCinemaFullscreen();
                   }}
                 >
-                  Mostrar funciones y opciones →
+                  {isViewerMode ? "Ver mis boletas y detalles →" : "Mostrar funciones y opciones →"}
                 </button>
               </div>
             )}
