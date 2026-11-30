@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { plans } from "../../lib/plans";
+import CalendarReminderButton from "./CalendarReminderButton";
 
 type Result = {
   status: "loading" | "PENDING" | "APPROVED" | "DECLINED" | "ERROR" | "VOIDED" | "missing" | "failed";
@@ -182,6 +183,8 @@ export default function PaymentConfirmation({ reference }: { reference: string }
 
           {isApproved && (
             <div style={{ display: "flex", flexDirection: "column", gap: "10px", width: "100%", marginTop: "6px" }}>
+              <CalendarReminderButton drawTitle={drawTitle} ticketNumbers={numbers} />
+
               <a
                 href={`https://api.whatsapp.com/send?text=${whatsappShareText}`}
                 target="_blank"

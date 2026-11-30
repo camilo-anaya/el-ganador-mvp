@@ -6,6 +6,7 @@ import Link from 'next/link';
 import DesktopSidebar from '@/components/DesktopSidebar';
 import BottomNav from '@/components/BottomNav';
 import { supabase } from '@/lib/supabase';
+import CalendarReminderButton from '../components/CalendarReminderButton';
 
 interface UserTicket {
   id: string;
@@ -650,9 +651,11 @@ export default function MisBoletasClientePage() {
                       </code>
                     </div>
 
-                    {/* RECUADRO 5: ACCIONES DEL CLIENTE (CHAT Y AUDITORÍA) */}
+                    {/* RECUADRO 5: ACCIONES DEL CLIENTE (CALENDARIO, CHAT Y AUDITORÍA) */}
                     {isTicketPaid(tkt.status) ? (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '2px' }}>
+                        <CalendarReminderButton drawTitle={tkt.raffleTitle} ticketNumbers={tkt.numbers} drawDate={tkt.drawDate} />
+
                         <Link
                           href={`/chat-premio?tkt=${tkt.id}`}
                           style={{

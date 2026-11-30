@@ -2878,7 +2878,7 @@ export default function LiveDrawDemoPage() {
                       onClick={exitCinemaFullscreen}
                       title="Salir de pantalla completa"
                     >
-                      ← Salir
+                      ✕ Salir
                     </button>
                   )}
 
