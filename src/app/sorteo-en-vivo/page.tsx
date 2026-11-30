@@ -2878,12 +2878,10 @@ export default function LiveDrawDemoPage() {
                     </button>
                   )}
 
-                  {/* BADGE EN DIRECTO */}
+                  {/* BADGE EN DIRECTO ULTRA COMPACTO */}
                   <div className="cinemaLiveBadge" title="Transmisión oficial de balotas en directo">
                     <span className="livePulseDot" />
-                    <span>
-                      EN DIRECTO · {mode === "balotas" ? `01 A ${cartonSize}` : `RULETA ${wheelSize}`}
-                    </span>
+                    <span className="cinemaLiveText">EN DIRECTO</span>
                   </div>
 
                   {/* BOTÓN INTERACTIVO DE AUDIENCIA Y RATING */}
@@ -2907,8 +2905,6 @@ export default function LiveDrawDemoPage() {
 
                   {/* CONTROLES RÁPIDOS: PANTALLA COMPLETA + AUDIO + BOTÓN MINIMIZAR */}
                   <div className="cinemaHudRight">
-                    <LiveDrawNotificationButton drawTitle="Sorteo Oficial en Directo" variant="pill" />
-
                     <button
                       type="button"
                       className={`cinemaHudIconBtn ${isCinemaFullscreen ? "active" : ""}`}
@@ -4275,6 +4271,10 @@ export default function LiveDrawDemoPage() {
                       >
                         💬 WhatsApp
                       </a>
+                    </div>
+
+                    <div style={{ marginTop: "8px" }}>
+                      <LiveDrawNotificationButton drawTitle={activeDrawTitle || "Sorteo Oficial en Vivo"} />
                     </div>
                   </div>
                 </div>
