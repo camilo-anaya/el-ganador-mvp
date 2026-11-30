@@ -14595,14 +14595,30 @@ html[data-theme='dark'] .tab-item.active {
 }
 
 .portada-2030-shell.is-dark .portada-2030-slogan,
-[data-theme='dark'] .portada-2030-slogan {
-  color: #f8fafc;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+.portada-2030-shell.is-dark .portada-2030-slogan *,
+.portada-2030-shell.is-dark .portada-2030-slogan-gana,
+[data-theme='dark'] .portada-2030-slogan,
+[data-theme='dark'] .portada-2030-slogan *,
+[data-theme='dark'] .portada-2030-slogan-gana,
+html.dark .portada-2030-slogan,
+html.dark .portada-2030-slogan *,
+html.dark .portada-2030-slogan-gana {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75) !important;
 }
 
-.portada-2030-shell.is-dark .portada-2030-slogan-gana,
-[data-theme='dark'] .portada-2030-slogan-gana {
-  color: #f4c752;
+@media (prefers-color-scheme: dark) {
+  .portada-2030-shell.is-dark .portada-2030-slogan,
+  .portada-2030-shell.is-dark .portada-2030-slogan *,
+  .portada-2030-shell.is-dark .portada-2030-slogan-gana,
+  .portada-2030-shell .portada-2030-slogan,
+  .portada-2030-shell .portada-2030-slogan *,
+  .portada-2030-shell .portada-2030-slogan-gana {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75) !important;
+  }
 }
 
 /* Botón Iniciar Sesión (Negro Obsidiana Compacto y Angosto) */

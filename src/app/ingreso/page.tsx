@@ -624,9 +624,15 @@ function IngresoContent() {
 
       {/* Capa interactiva real alineada en la zona inferior (botones táctiles 100% funcionales) */}
       <div className="portada-2030-interactive-layer">
-        <p className="portada-2030-slogan">
-          <span>Sueña, participa y </span>
-          <span className="portada-2030-slogan-gana">
+        <p
+          className="portada-2030-slogan"
+          style={theme === "dark" ? { color: "#ffffff" } : undefined}
+        >
+          <span style={theme === "dark" ? { color: "#ffffff" } : undefined}>Sueña, participa y </span>
+          <span
+            className="portada-2030-slogan-gana"
+            style={theme === "dark" ? { color: "#ffffff" } : undefined}
+          >
             gana
             <svg
               className="portada-2030-slogan-swoosh"
