@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { plans } from "../../lib/plans";
 import CalendarReminderButton from "./CalendarReminderButton";
+import WhatsAppReceiptButton from "./WhatsAppReceiptButton";
+import SocialShareModal from "./SocialShareModal";
+import LiveDrawNotificationButton from "./LiveDrawNotificationButton";
 
 type Result = {
   status: "loading" | "PENDING" | "APPROVED" | "DECLINED" | "ERROR" | "VOIDED" | "missing" | "failed";
@@ -183,29 +186,24 @@ export default function PaymentConfirmation({ reference }: { reference: string }
 
           {isApproved && (
             <div style={{ display: "flex", flexDirection: "column", gap: "10px", width: "100%", marginTop: "6px" }}>
+              <WhatsAppReceiptButton
+                drawTitle={drawTitle}
+                ticketNumbers={numbers}
+                totalAmount={result.totalAmount}
+                reference={reference}
+                buyerName={result.buyerName}
+                variant="receipt"
+              />
+
               <CalendarReminderButton drawTitle={drawTitle} ticketNumbers={numbers} />
 
-              <a
-                href={`https://api.whatsapp.com/send?text=${whatsappShareText}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "8px",
-                  background: "#25D366",
-                  color: "#ffffff",
-                  padding: "12px 20px",
-                  borderRadius: "12px",
-                  fontWeight: "800",
-                  fontSize: "14px",
-                  textDecoration: "none",
-                  boxShadow: "0 3px 12px rgba(37, 211, 102, 0.35)",
-                }}
-              >
-                <span>📲</span> Enviar Balotas a mi WhatsApp
-              </a>
+              <SocialShareModal
+                title={drawTitle}
+                ticketNumbers={numbers}
+                buttonText="🚀 Compartir mis Balotas en Redes"
+              />
+
+              <LiveDrawNotificationButton drawTitle={drawTitle} />
 
               <Link
                 href="/sorteo-en-vivo"

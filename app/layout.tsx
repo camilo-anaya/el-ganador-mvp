@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { NativeAppBridge } from "@/components/NativeAppBridge";
 import { ThemeProvider } from "@/context/ThemeContext";
+import PwaInstallBanner from "@/app/components/PwaInstallBanner";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -72,6 +73,7 @@ export default function RootLayout({
       </head>
       <body suppressHydrationWarning>
         <NativeAppBridge />
+        <PwaInstallBanner />
         <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>

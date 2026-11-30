@@ -28,6 +28,8 @@ import { useTheme } from "../../context/ThemeContext";
 import { addWonPrize, getNotificationPrefs } from "../../lib/notifications";
 import { showNativeNotification } from "../../lib/nativeNotifications";
 import { ConfettiCelebration } from "../../components/ConfettiCelebration";
+import LiveDrawNotificationButton from "../components/LiveDrawNotificationButton";
+import SocialShareModal from "../components/SocialShareModal";
 import "./page.css";
 
 type GameMode = "balotas" | "ruleta";
@@ -2911,6 +2913,8 @@ export default function LiveDrawDemoPage() {
 
                   {/* CONTROLES RÁPIDOS: PANTALLA COMPLETA + AUDIO + BOTÓN MINIMIZAR */}
                   <div className="cinemaHudRight">
+                    <LiveDrawNotificationButton drawTitle="Sorteo Oficial en Directo" variant="pill" />
+
                     <button
                       type="button"
                       className={`cinemaHudIconBtn ${isCinemaFullscreen ? "active" : ""}`}
