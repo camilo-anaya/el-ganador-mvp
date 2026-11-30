@@ -51,10 +51,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
 
     // Actualiza dinámicamente la etiqueta <meta name="theme-color"> en el navegador móvil
-    const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-    if (metaThemeColor) {
-      metaThemeColor.setAttribute('content', mode === 'dark' ? '#000000' : '#ffffff');
-    }
+    const metaThemeColors = document.querySelectorAll('meta[name="theme-color"]');
+    metaThemeColors.forEach((meta) => {
+      meta.setAttribute('content', mode === 'dark' ? '#000000' : '#ffffff');
+    });
 
     // Sincroniza la barra de estado en Android e iOS mediante Capacitor (solo en nativo real)
     try {

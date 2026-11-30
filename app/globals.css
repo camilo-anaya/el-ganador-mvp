@@ -160,7 +160,7 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #65c991; outline-offset: 2px; }
 
 .appShell { min-height: 100vh; }
-.siteHeader { height: 76px; position: sticky; top: 0; z-index: 100; display: grid; grid-template-columns: auto minmax(200px, 1fr) auto; align-items: center; gap: 20px; padding: 0 28px; background: #090c10; border-bottom: 1px solid rgba(255, 255, 255, 0.12); box-shadow: 0 4px 25px rgba(0, 0, 0, 0.6); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.siteHeader { height: 76px; position: sticky; top: 0; z-index: 100; display: grid; grid-template-columns: auto minmax(200px, 1fr) auto; align-items: center; gap: 20px; padding: 0 28px; background: #090c10; border-bottom: 1px solid rgba(255, 255, 255, 0.12); box-shadow: 0 4px 25px rgba(0, 0, 0, 0.6); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .brand { display: flex; align-items: center; width: max-content; border: 0; background: transparent; color: #ffffff; text-align: left; }
 .brandWordmark { background: linear-gradient(135deg, #10b981 0%, #34d399 50%, #fbbf24 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-size: 20px; font-weight: 950; letter-spacing: 1.2px; text-transform: uppercase; filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.65)); }
 .brand small { display: block; color: var(--gold); font-size: 11px; font-weight: 900; letter-spacing: 2px; line-height: 1; }
@@ -16396,9 +16396,11 @@ html[data-theme='dark'] .app-shell,
 /* Barra superior en modo oscuro */
 [data-theme='dark'] .app-topbar,
 html[data-theme='dark'] .app-topbar {
-  background: rgba(0, 0, 0, 0.92) !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
+  background: #000000 !important;
+  background-color: #000000 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  filter: none !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
 }
 
@@ -16740,12 +16742,14 @@ html[data-theme='dark'] .app-scroll-canvas {
   padding-bottom: 0 !important;
 }
 
-/* Header Topbar: Negro Translúcido con Borde Sutil */
+/* Header Topbar: Negro Sólido con Borde Sutil */
 [data-theme='dark'] .app-topbar,
 html[data-theme='dark'] .app-topbar {
-  background: rgba(0, 0, 0, 0.90) !important;
-  backdrop-filter: blur(24px) !important;
-  -webkit-backdrop-filter: blur(24px) !important;
+  background: #000000 !important;
+  background-color: #000000 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  filter: none !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
 }
 
@@ -17372,9 +17376,11 @@ html[data-theme='dark'] .app-shell {
 
 [data-theme='dark'] .app-topbar,
 html[data-theme='dark'] .app-topbar {
-  background: rgba(0, 0, 0, 0.92) !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
+  background: #000000 !important;
+  background-color: #000000 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  filter: none !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
 }
 
@@ -17536,9 +17542,11 @@ html[data-theme='dark'] .app-shell {
 /* Franja superior totalmente negra con efecto translúcido */
 [data-theme='dark'] .app-topbar,
 html[data-theme='dark'] .app-topbar {
-  background: rgba(0, 0, 0, 0.92) !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
+  background: #000000 !important;
+  background-color: #000000 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  filter: none !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
 }
 
@@ -17971,17 +17979,21 @@ html[data-theme='dark'] .app-shell,
 /* Franja superior totalmente negra con efecto translúcido */
 [data-theme='dark'] .app-topbar,
 html[data-theme='dark'] .app-topbar {
-  background: rgba(0, 0, 0, 0.92) !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
+  background: #000000 !important;
+  background-color: #000000 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  filter: none !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
 }
 
 [data-theme='light'] .app-topbar,
 html[data-theme='light'] .app-topbar {
   background: #ffffff !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
+  background-color: #ffffff !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  filter: none !important;
   border-bottom: 1px solid #e2e8f0 !important;
 }
 
@@ -20143,9 +20155,11 @@ body[data-theme='light'] .app-shell,
 html[data-theme='light'] .app-topbar,
 html.light .app-topbar,
 [data-theme='light'] .app-topbar {
-  background: rgba(255, 255, 255, 0.95) !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  filter: none !important;
   border-bottom: 1px solid #e2e8f0 !important;
 }
 
@@ -20391,9 +20405,11 @@ body[data-theme='dark'] .app-shell,
 html[data-theme='dark'] .app-topbar,
 html.dark .app-topbar,
 [data-theme='dark'] .app-topbar {
-  background: rgba(0, 0, 0, 0.92) !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
+  background: #000000 !important;
+  background-color: #000000 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  filter: none !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
 }
 

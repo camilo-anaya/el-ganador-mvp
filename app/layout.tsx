@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   applicationName: "El Ganador",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
     title: "El Ganador",
   },
   icons: {
@@ -31,7 +31,7 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#032b1c" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
   ],
 };
 
