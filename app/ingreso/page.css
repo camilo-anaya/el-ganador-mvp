@@ -1298,3 +1298,10 @@ h1.mobileSansTitle {
     border-color: color(display-p3 0.878 0.706 0.294);
   }
 }
+
+.btnMobileGoogle:active {
+  transform: scale(0.98);
+}
+.btnMobileGoogle:hover {
+  filter: brightness(0.97);
+}

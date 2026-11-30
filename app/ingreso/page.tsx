@@ -531,6 +531,15 @@ function IngresoContent() {
     </svg>
   );
 
+  const GoogleSvgIcon = () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+    </svg>
+  );
+
   const CrownBrandBadge = () => (
     <div className="mobileTopBrandBadge" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
       <img
@@ -662,6 +671,33 @@ function IngresoContent() {
           <span className="chevron-right">›</span>
         </button>
 
+        {/* Botón Vincular / Continuar con Google */}
+        <button
+          type="button"
+          onClick={() => handleGoogleAuth(role)}
+          disabled={authBusy}
+          style={{
+            width: '100%',
+            height: '38px',
+            borderRadius: '999px',
+            background: theme === 'dark' ? 'rgba(255, 255, 255, 0.09)' : '#ffffff',
+            color: theme === 'dark' ? '#ffffff' : '#1e293b',
+            border: theme === 'dark' ? '1px solid rgba(255, 255, 255, 0.22)' : '1.3px solid #cbd5e1',
+            fontSize: '12px',
+            fontWeight: 700,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '9px',
+            cursor: 'pointer',
+            boxShadow: theme === 'dark' ? '0 2px 8px rgba(0, 0, 0, 0.4)' : '0 2px 6px rgba(0, 0, 0, 0.06)',
+            transition: 'all 0.15s ease'
+          }}
+        >
+          <GoogleSvgIcon />
+          <span>Continuar con Google</span>
+        </button>
+
         <button
           type="button"
           onClick={() => switchMode("register")}
@@ -687,209 +723,267 @@ function IngresoContent() {
   // VISTA MÓVIL 2: INICIAR SESIÓN (view === 'login')
   // Directo para poner datos: Sin menús repetidos ni saludo redundante
   // =========================================================================
-  const renderLoginView = () => (
-    <section
-      className={`portada-2030-shell ${theme === "dark" ? "is-dark" : "is-light"}`}
-      aria-label="Iniciar Sesión El Ganador"
-    >
-      <picture className="portada-2030-bg">
-        <source
-          srcSet="/assets/portada-2030-oscuro.png?v=5"
-          media="(prefers-color-scheme: dark)"
-        />
-        <img
-          src={
-            theme === "dark"
-              ? "/assets/portada-2030-oscuro.png?v=5"
-              : "/assets/portada-2030-claro.png?v=4"
-          }
-          alt="El Ganador"
-          draggable={false}
-        />
-      </picture>
+  const renderLoginView = () => {
+    const isDark = theme === "dark";
+    return (
+      <section
+        className={`portada-2030-shell ${isDark ? "is-dark" : "is-light"}`}
+        aria-label="Iniciar Sesión El Ganador"
+      >
+        <picture className="portada-2030-bg">
+          <source
+            srcSet="/assets/portada-2030-oscuro.png?v=5"
+            media="(prefers-color-scheme: dark)"
+          />
+          <img
+            src={
+              isDark
+                ? "/assets/portada-2030-oscuro.png?v=5"
+                : "/assets/portada-2030-claro.png?v=4"
+            }
+            alt="El Ganador"
+            draggable={false}
+          />
+        </picture>
 
-      <div className="portada-2030-interactive-layer" style={{ maxWidth: '280px', width: '88%', margin: '0 auto', gap: '7px' }}>
-        {/* Cabecera compacta: Volver y Título */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', marginBottom: '2px' }}>
+        <div className="portada-2030-interactive-layer" style={{ maxWidth: '300px', width: '90%', margin: '0 auto', gap: '7px' }}>
+          {/* Cabecera compacta: Volver y Título */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', marginBottom: '2px' }}>
+            <button
+              type="button"
+              onClick={() => switchMode("welcome")}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: isDark ? '#ffffff' : '#0f172a',
+                fontSize: '12px',
+                fontWeight: 800,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                cursor: 'pointer',
+                padding: '4px 0'
+              }}
+            >
+              <BackArrowIcon />
+              <span>Volver</span>
+            </button>
+            <span style={{ fontSize: '13px', fontWeight: 900, color: isDark ? '#ffffff' : '#0f172a', letterSpacing: '0.6px', textTransform: 'uppercase' }}>
+              Inicia Sesión
+            </span>
+            <button
+              type="button"
+              onClick={() => setRole(role === "customer" ? "business" : "customer")}
+              style={{
+                background: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.07)',
+                border: isDark ? '1px solid rgba(255, 255, 255, 0.16)' : '1px solid rgba(15, 23, 42, 0.16)',
+                borderRadius: '999px',
+                color: isDark ? '#cbd5e1' : '#0f172a',
+                fontSize: '10px',
+                fontWeight: 700,
+                padding: '3px 8px',
+                cursor: 'pointer'
+              }}
+            >
+              {role === "business" ? "🏪 Empresa" : "🎟️ Comprador"}
+            </button>
+          </div>
+
+          {authError && <div className="mobileNoticeBox error" style={{ fontSize: '11px', padding: '5px 10px', margin: '1px 0' }}>⚠️ {authError}</div>}
+          {authSuccess && <div className="mobileNoticeBox success" style={{ fontSize: '11px', padding: '5px 10px', margin: '1px 0' }}>✓ {authSuccess}</div>}
+
+          {/* Botón Vincular / Iniciar con Google */}
           <button
             type="button"
-            onClick={() => switchMode("welcome")}
+            onClick={() => handleGoogleAuth(role)}
+            disabled={authBusy}
             style={{
-              background: 'none',
-              border: 'none',
-              color: '#ffffff',
+              width: '100%',
+              height: '38px',
+              borderRadius: '999px',
+              background: isDark ? 'rgba(255, 255, 255, 0.09)' : '#ffffff',
+              color: isDark ? '#ffffff' : '#1e293b',
+              border: isDark ? '1px solid rgba(255, 255, 255, 0.22)' : '1.3px solid #cbd5e1',
               fontSize: '12px',
-              fontWeight: 800,
+              fontWeight: 700,
               display: 'flex',
               alignItems: 'center',
-              gap: '4px',
+              justifyContent: 'center',
+              gap: '9px',
               cursor: 'pointer',
-              padding: '4px 0'
+              boxShadow: isDark ? '0 2px 8px rgba(0, 0, 0, 0.4)' : '0 2px 6px rgba(0, 0, 0, 0.06)',
+              transition: 'all 0.15s ease',
+              marginTop: '1px'
             }}
           >
-            <BackArrowIcon />
-            <span>Volver</span>
+            <GoogleSvgIcon />
+            <span>Continuar con Google</span>
           </button>
-          <span style={{ fontSize: '13px', fontWeight: 900, color: '#ffffff', letterSpacing: '0.6px', textTransform: 'uppercase' }}>
-            Inicia Sesión
-          </span>
+
+          {/* Separador de opciones */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', margin: '1px 0' }}>
+            <div style={{ flex: 1, height: '1px', background: isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(15, 23, 42, 0.14)' }} />
+            <span style={{ fontSize: '9.5px', fontWeight: 700, color: isDark ? '#94a3b8' : '#64748b', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+              o con tu correo / celular
+            </span>
+            <div style={{ flex: 1, height: '1px', background: isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(15, 23, 42, 0.14)' }} />
+          </div>
+
+          <form onSubmit={handleMobileLogin} style={{ display: 'flex', flexDirection: 'column', gap: '7px', width: '100%' }}>
+            {/* Campo Correo o Celular */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              background: isDark ? 'rgba(3, 38, 25, 0.90)' : '#ffffff',
+              border: isDark ? '1.2px solid rgba(226, 176, 74, 0.35)' : '1.3px solid #cbd5e1',
+              borderRadius: '12px',
+              padding: '0 10px',
+              height: '38px',
+              boxSizing: 'border-box',
+              boxShadow: isDark ? 'none' : '0 1px 3px rgba(0,0,0,0.05)'
+            }}>
+              <span style={{ color: isDark ? '#94a3b8' : '#64748b', marginRight: '8px', display: 'flex', alignItems: 'center' }}>
+                <PhoneOutlineIcon />
+              </span>
+              <input
+                type="text"
+                placeholder="Correo o Celular"
+                value={mobilePhone}
+                onChange={(e) => setMobilePhone(e.target.value)}
+                required
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  outline: 'none',
+                  color: isDark ? '#ffffff' : '#0f172a',
+                  fontSize: '12.5px',
+                  width: '100%'
+                }}
+              />
+            </div>
+
+            {/* Campo Contraseña */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              background: isDark ? 'rgba(3, 38, 25, 0.90)' : '#ffffff',
+              border: isDark ? '1.2px solid rgba(226, 176, 74, 0.35)' : '1.3px solid #cbd5e1',
+              borderRadius: '12px',
+              padding: '0 10px',
+              height: '38px',
+              boxSizing: 'border-box',
+              boxShadow: isDark ? 'none' : '0 1px 3px rgba(0,0,0,0.05)'
+            }}>
+              <span style={{ color: isDark ? '#94a3b8' : '#64748b', marginRight: '8px', display: 'flex', alignItems: 'center' }}>
+                <PadlockOutlineIcon />
+              </span>
+              <input
+                type={showLoginPassword ? "text" : "password"}
+                placeholder={role === "business" ? "Contraseña de la Empresa" : "Contraseña Personal"}
+                value={mobileLoginPassword}
+                onChange={(e) => setMobileLoginPassword(e.target.value)}
+                required
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  outline: 'none',
+                  color: isDark ? '#ffffff' : '#0f172a',
+                  fontSize: '12.5px',
+                  width: '100%'
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => setShowLoginPassword(!showLoginPassword)}
+                style={{ background: 'none', border: 'none', color: isDark ? '#94a3b8' : '#64748b', cursor: 'pointer', padding: '4px' }}
+                aria-label="Ver u ocultar contraseña"
+              >
+                <EyeToggleIcon hide={!showLoginPassword} />
+              </button>
+            </div>
+
+            {/* Enlace Olvidaste tu contraseña */}
+            <div style={{ textAlign: 'right', marginTop: '-2px' }}>
+              <button
+                type="button"
+                onClick={() => alert("Te enviaremos un código de recuperación a tu WhatsApp.")}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: isDark ? '#cbd5e1' : '#047857',
+                  fontSize: '10.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  padding: 0
+                }}
+              >
+                ¿Olvidaste tu contraseña?
+              </button>
+            </div>
+
+            {/* Botón Iniciar Sesión (Negro Obsidiana Compacto) */}
+            <button
+              type="submit"
+              className="btn-2030-login"
+              disabled={authBusy}
+              style={{ width: '100%', height: '38px', fontSize: '13px', marginTop: '2px' }}
+            >
+              <span>{authBusy ? "ENTRANDO…" : "INICIAR SESIÓN"}</span>
+              <span className="chevron-right">›</span>
+            </button>
+          </form>
+
+          {/* Acceso Rápido Demo 1 Clic */}
           <button
             type="button"
-            onClick={() => setRole(role === "customer" ? "business" : "customer")}
+            onClick={() =>
+              executeAuth(
+                "login",
+                role === "business" ? "admin@tiendaxyz.com" : "cliente@elganador.com",
+                "Demo123456*",
+                role,
+                role === "business" ? "Tienda XYZ" : "Alejandro Morales"
+              )
+            }
             style={{
-              background: 'rgba(255, 255, 255, 0.08)',
-              border: '1px solid rgba(255, 255, 255, 0.16)',
+              background: isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(4, 120, 87, 0.08)',
+              border: isDark ? '1px solid rgba(255, 255, 255, 0.14)' : '1.2px solid rgba(4, 120, 87, 0.28)',
               borderRadius: '999px',
-              color: '#cbd5e1',
-              fontSize: '10px',
-              fontWeight: 700,
-              padding: '3px 8px',
-              cursor: 'pointer'
+              color: isDark ? '#fde68a' : '#065f46',
+              fontSize: '11px',
+              fontWeight: 800,
+              padding: '6px 12px',
+              cursor: 'pointer',
+              marginTop: '2px',
+              textAlign: 'center'
             }}
           >
-            {role === "business" ? "🏪 Empresa" : "🎟️ Comprador"}
+            ⚡ Entrar directo con 1 Clic (Demo)
           </button>
-        </div>
 
-        {authError && <div className="mobileNoticeBox error" style={{ fontSize: '11px', padding: '5px 10px', margin: '1px 0' }}>⚠️ {authError}</div>}
-        {authSuccess && <div className="mobileNoticeBox success" style={{ fontSize: '11px', padding: '5px 10px', margin: '1px 0' }}>✓ {authSuccess}</div>}
-
-        <form onSubmit={handleMobileLogin} style={{ display: 'flex', flexDirection: 'column', gap: '7px', width: '100%' }}>
-          {/* Campo Correo o Celular */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            background: 'rgba(3, 38, 25, 0.90)',
-            border: '1.2px solid rgba(226, 176, 74, 0.35)',
-            borderRadius: '12px',
-            padding: '0 10px',
-            height: '38px',
-            boxSizing: 'border-box'
-          }}>
-            <span style={{ color: '#94a3b8', marginRight: '8px', display: 'flex', alignItems: 'center' }}>
-              <PhoneOutlineIcon />
-            </span>
-            <input
-              type="text"
-              placeholder="Correo o Celular"
-              value={mobilePhone}
-              onChange={(e) => setMobilePhone(e.target.value)}
-              required
-              style={{
-                background: 'transparent',
-                border: 'none',
-                outline: 'none',
-                color: '#ffffff',
-                fontSize: '12.5px',
-                width: '100%'
-              }}
-            />
-          </div>
-
-          {/* Campo Contraseña */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            background: 'rgba(3, 38, 25, 0.90)',
-            border: '1.2px solid rgba(226, 176, 74, 0.35)',
-            borderRadius: '12px',
-            padding: '0 10px',
-            height: '38px',
-            boxSizing: 'border-box'
-          }}>
-            <span style={{ color: '#94a3b8', marginRight: '8px', display: 'flex', alignItems: 'center' }}>
-              <PadlockOutlineIcon />
-            </span>
-            <input
-              type={showLoginPassword ? "text" : "password"}
-              placeholder={role === "business" ? "Contraseña de la Empresa (Comercio)" : "Contraseña Personal (Cliente / Comprador)"}
-              value={mobileLoginPassword}
-              onChange={(e) => setMobileLoginPassword(e.target.value)}
-              required
-              style={{
-                background: 'transparent',
-                border: 'none',
-                outline: 'none',
-                color: '#ffffff',
-                fontSize: '12.5px',
-                width: '100%'
-              }}
-            />
+          {/* Switch a Registro */}
+          <div style={{ textAlign: 'center', fontSize: '11px', color: isDark ? '#94a3b8' : '#475569', marginTop: '3px' }}>
+            ¿No tienes cuenta aún?{" "}
             <button
               type="button"
-              onClick={() => setShowLoginPassword(!showLoginPassword)}
-              style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: '4px' }}
-              aria-label="Ver u ocultar contraseña"
+              onClick={() => switchMode("register")}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: isDark ? '#ffffff' : '#0f172a',
+                fontWeight: 800,
+                cursor: 'pointer',
+                fontSize: '11px',
+                textDecoration: 'underline'
+              }}
             >
-              <EyeToggleIcon hide={!showLoginPassword} />
+              Regístrate gratis
             </button>
           </div>
-
-          {/* Enlace Olvidaste tu contraseña */}
-          <div style={{ textAlign: 'right', marginTop: '-2px' }}>
-            <button
-              type="button"
-              onClick={() => alert("Te enviaremos un código de recuperación a tu WhatsApp.")}
-              style={{ background: 'none', border: 'none', color: '#cbd5e1', fontSize: '10.5px', cursor: 'pointer', padding: 0 }}
-            >
-              ¿Olvidaste tu contraseña?
-            </button>
-          </div>
-
-          {/* Botón Iniciar Sesión (Negro Obsidiana Compacto) */}
-          <button
-            type="submit"
-            className="btn-2030-login"
-            disabled={authBusy}
-            style={{ width: '100%', height: '38px', fontSize: '13px', marginTop: '2px' }}
-          >
-            <span>{authBusy ? "ENTRANDO…" : "INICIAR SESIÓN"}</span>
-            <span className="chevron-right">›</span>
-          </button>
-        </form>
-
-        {/* Acceso Rápido Demo 1 Clic */}
-        <button
-          type="button"
-          onClick={() =>
-            executeAuth(
-              "login",
-              role === "business" ? "admin@tiendaxyz.com" : "cliente@elganador.com",
-              "Demo123456*",
-              role,
-              role === "business" ? "Tienda XYZ" : "Alejandro Morales"
-            )
-          }
-          style={{
-            background: 'rgba(255, 255, 255, 0.06)',
-            border: '1px solid rgba(255, 255, 255, 0.14)',
-            borderRadius: '999px',
-            color: '#fde68a',
-            fontSize: '11px',
-            fontWeight: 700,
-            padding: '6px 12px',
-            cursor: 'pointer',
-            marginTop: '2px',
-            textAlign: 'center'
-          }}
-        >
-          ⚡ Entrar directo con 1 Clic (Demo)
-        </button>
-
-        {/* Switch a Registro */}
-        <div style={{ textAlign: 'center', fontSize: '11px', color: '#94a3b8', marginTop: '3px' }}>
-          ¿No tienes cuenta aún?{" "}
-          <button
-            type="button"
-            onClick={() => switchMode("register")}
-            style={{ background: 'none', border: 'none', color: '#ffffff', fontWeight: 800, cursor: 'pointer', fontSize: '11px', textDecoration: 'underline' }}
-          >
-            Regístrate gratis
-          </button>
         </div>
-      </div>
-    </section>
-  );
+      </section>
+    );
+  };
 
   // =========================================================================
   // VISTA MÓVIL 3: REGISTRARSE (view === 'register')
@@ -1002,6 +1096,42 @@ function IngresoContent() {
 
         {authError && <div className="mobileNoticeBox error" style={{ fontSize: '11px', padding: '5px 10px', margin: '1px 0' }}>⚠️ {authError}</div>}
         {authSuccess && <div className="mobileNoticeBox success" style={{ fontSize: '11px', padding: '5px 10px', margin: '1px 0' }}>✓ {authSuccess}</div>}
+
+        {/* Botón Vincular / Registro Rápido con Google */}
+        <button
+          type="button"
+          onClick={() => handleGoogleAuth(role)}
+          disabled={authBusy}
+          style={{
+            width: '100%',
+            height: '38px',
+            borderRadius: '999px',
+            background: '#ffffff',
+            color: '#1e293b',
+            border: '1.4px solid #cbd5e1',
+            fontSize: '12px',
+            fontWeight: 700,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '9px',
+            cursor: 'pointer',
+            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
+            marginTop: '2px',
+            marginBottom: '4px'
+          }}
+        >
+          <GoogleSvgIcon />
+          <span>{role === 'business' ? 'Registrar Empresa Gratis con Google' : 'Registrarme Gratis con Google'}</span>
+        </button>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', margin: '2px 0 6px' }}>
+          <div style={{ flex: 1, height: '1px', background: 'rgba(255, 255, 255, 0.16)' }} />
+          <span style={{ fontSize: '9.5px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+            o completa tus datos
+          </span>
+          <div style={{ flex: 1, height: '1px', background: 'rgba(255, 255, 255, 0.16)' }} />
+        </div>
 
         {/* ===================================================================
             A. FORMULARIO CLIENTE (Comprador) con Evidencia de Persona Real
@@ -2199,12 +2329,7 @@ function IngresoContent() {
                 transition: "all 0.2s ease"
               }}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24">
-                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
-              </svg>
+              <GoogleSvgIcon />
               <span>
                 {role === "business"
                   ? (mode === "register" ? "Registrar Empresa Gratis con Google" : "Ingresar Empresa con Google")
