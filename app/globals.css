@@ -23377,3 +23377,23 @@ html[data-theme='dark'] .cert-audit-card p,
 html[data-theme='dark'] .cert-audit-card li {
   color: #cbd5e1 !important;
 }
+
+
+/* ==========================================================================
+   BLINDAJE DE COLORES PERSONALIZADOS EN HISTORIAS (INMUNE A MODO CLARO/OSCURO)
+   ========================================================================== */
+.story-custom-colored-text,
+[data-theme='dark'] .story-custom-colored-text,
+html[data-theme='dark'] .story-custom-colored-text,
+html.dark .story-custom-colored-text,
+[data-theme='light'] .story-custom-colored-text,
+html[data-theme='light'] .story-custom-colored-text,
+html.light .story-custom-colored-text,
+.story-modal-overlay-text h3.story-custom-colored-text,
+.story-modal-overlay-text p.story-custom-colored-text,
+.story-modal-overlay-text span.story-custom-colored-text,
+.story-modal-overlay-text a.story-custom-colored-text {
+  color: var(--story-text-c, #ffffff) !important;
+  -webkit-text-fill-color: var(--story-text-c, #ffffff) !important;
+  opacity: 1 !important;
+}

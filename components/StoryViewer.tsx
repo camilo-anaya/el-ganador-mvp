@@ -1,28 +1,40 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import type { StoryTextPosition } from '@/lib/storyStorage';
 
-interface Story {
+export interface Story {
   id: string;
   merchant: string;
   avatar: string;
   storyImage: string;
   headline: string;
   caption: string;
+  badgeText?: string;
   timeAgo: string;
   ctaText: string;
   videoUrl?: string; // Opcional: si existe, se reproduce como video de hasta 2 min
   textColor?: string;
+  headlineColor?: string;
+  captionColor?: string;
+  badgeColor?: string;
+  ctaTextColor?: string;
   textBgColor?: string;
+  headlinePos?: StoryTextPosition;
+  captionPos?: StoryTextPosition;
+  badgePos?: StoryTextPosition;
+  textScale?: number;
+  isUserCreated?: boolean;
 }
 
 interface StoryViewerProps {
   stories: Story[];
   initialIndex: number;
   onClose: () => void;
+  onDeleteStory?: (storyId: string) => void;
 }
 
-export default function StoryViewer({ stories, initialIndex, onClose }: StoryViewerProps) {
+export default function StoryViewer({ stories, initialIndex, onClose, onDeleteStory }: StoryViewerProps) {
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [progress, setProgress] = useState(0);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -178,6 +190,21 @@ export default function StoryViewer({ stories, initialIndex, onClose }: StoryVie
     }
   };
 
+  // Resolución de colores independientes (inmune a overrides de modo claro/oscuro)
+  const resolvedHeadlineColor = currentStory.headlineColor || currentStory.textColor || '#ffffff';
+  const resolvedCaptionColor = currentStory.captionColor || currentStory.textColor || 'rgba(255,255,255,0.95)';
+  const resolvedBadgeColor = currentStory.badgeColor || currentStory.textColor || '#ffffff';
+  const resolvedCtaTextColor = currentStory.ctaTextColor || '#002413';
+  const resolvedTextBg = currentStory.textBgColor ?? 'rgba(0,0,0,0.45)';
+  const resolvedBadgeText = currentStory.badgeText !== undefined ? currentStory.badgeText : '🔥 Lanzamiento Verificado';
+  const resolvedScale = currentStory.textScale || 1;
+  const hasFreePositions = Boolean(
+    currentStory.headlinePos || currentStory.captionPos || currentStory.badgePos
+  );
+  const canDelete = Boolean(
+    onDeleteStory && (currentStory.isUserCreated || currentStory.id.startsWith('story-user-') || currentStory.id.startsWith('story-1'))
+  );
+
   return (
     <div
       className="story-modal-backdrop"
@@ -289,17 +316,48 @@ export default function StoryViewer({ stories, initialIndex, onClose }: StoryVie
               </small>
             </div>
           </div>
-          <button
-            type="button"
-            className="story-close-btn"
-            onClick={handleForceClose}
-            aria-label="Cerrar historias"
-          >
-            ✕
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {canDelete && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (confirm('¿Deseas eliminar esta historia?')) {
+                    onDeleteStory?.(currentStory.id);
+                    onClose();
+                  }
+                }}
+                aria-label="Eliminar historia"
+                title="Eliminar mi historia"
+                style={{
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '50%',
+                  border: '1px solid rgba(255,255,255,0.25)',
+                  background: 'rgba(220, 38, 38, 0.72)',
+                  color: '#ffffff',
+                  fontSize: '14px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                🗑️
+              </button>
+            )}
+            <button
+              type="button"
+              className="story-close-btn"
+              onClick={handleForceClose}
+              aria-label="Cerrar historias"
+            >
+              ✕
+            </button>
+          </div>
         </div>
 
-        {/* Contenido Multimedia en Pantalla Completa (sin botones visibles de carrusel) */}
+        {/* Contenido Multimedia en Pantalla Completa */}
         <div className="story-modal-media" style={{ position: 'relative', width: '100%', height: '100%' }}>
           {/* Zonas táctiles invisibles izquierda (anterior) y derecha (siguiente) */}
           <div
@@ -335,38 +393,184 @@ export default function StoryViewer({ stories, initialIndex, onClose }: StoryVie
             />
           )}
 
-          {/* Textos y Llamada a la Acción (CTA) */}
-          <div
-            className="story-modal-overlay-text"
-            style={{
-              zIndex: 20,
-              paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)',
-            }}
-          >
-            <span className="story-icon-pill">🔥 Lanzamiento Verificado</span>
-            <h3 style={{ color: currentStory.textColor || '#ffffff' }}>{currentStory.headline}</h3>
-            <p
+          {/* MODO 1: TEXTOS CON POSICIÓN LIBRE ESTILO INSTAGRAM */}
+          {hasFreePositions ? (
+            <>
+              {resolvedBadgeText.trim().length > 0 && (
+                <div
+                  className="story-custom-colored-text"
+                  style={{
+                    position: 'absolute',
+                    left: `${currentStory.badgePos?.x ?? 50}%`,
+                    top: `${currentStory.badgePos?.y ?? 18}%`,
+                    transform: `translate(-50%, -50%) scale(${resolvedScale})`,
+                    zIndex: 20,
+                    pointerEvents: 'none',
+                    maxWidth: '86%',
+                    textAlign: 'center',
+                    padding: '6px 14px',
+                    borderRadius: '999px',
+                    background: resolvedTextBg === 'transparent' ? 'rgba(0,0,0,0.38)' : resolvedTextBg,
+                    border: '1px solid rgba(255,255,255,0.25)',
+                    backdropFilter: 'blur(4px)',
+                    fontSize: '0.82rem',
+                    fontWeight: 800,
+                    ['--story-text-c' as string]: resolvedBadgeColor,
+                    color: resolvedBadgeColor,
+                  } as React.CSSProperties}
+                >
+                  {resolvedBadgeText}
+                </div>
+              )}
+
+              {currentStory.headline.trim().length > 0 && (
+                <div
+                  className="story-custom-colored-text"
+                  style={{
+                    position: 'absolute',
+                    left: `${currentStory.headlinePos?.x ?? 50}%`,
+                    top: `${currentStory.headlinePos?.y ?? 50}%`,
+                    transform: `translate(-50%, -50%) scale(${resolvedScale})`,
+                    zIndex: 20,
+                    pointerEvents: 'none',
+                    maxWidth: '88%',
+                    textAlign: 'center',
+                    padding: resolvedTextBg === 'transparent' ? '4px 10px' : '8px 16px',
+                    borderRadius: '14px',
+                    background: resolvedTextBg === 'transparent' ? 'transparent' : resolvedTextBg,
+                    backdropFilter: resolvedTextBg === 'transparent' ? 'none' : 'blur(4px)',
+                    fontSize: '1.35rem',
+                    fontWeight: 900,
+                    lineHeight: 1.2,
+                    textShadow:
+                      resolvedTextBg === 'transparent'
+                        ? '0 2px 12px rgba(0,0,0,0.9), 0 0 4px rgba(0,0,0,0.85)'
+                        : '0 1px 4px rgba(0,0,0,0.35)',
+                    ['--story-text-c' as string]: resolvedHeadlineColor,
+                    color: resolvedHeadlineColor,
+                    wordBreak: 'break-word',
+                  } as React.CSSProperties}
+                >
+                  {currentStory.headline}
+                </div>
+              )}
+
+              {currentStory.caption.trim().length > 0 && (
+                <div
+                  className="story-custom-colored-text"
+                  style={{
+                    position: 'absolute',
+                    left: `${currentStory.captionPos?.x ?? 50}%`,
+                    top: `${currentStory.captionPos?.y ?? 68}%`,
+                    transform: `translate(-50%, -50%) scale(${resolvedScale})`,
+                    zIndex: 20,
+                    pointerEvents: 'none',
+                    maxWidth: '88%',
+                    textAlign: 'center',
+                    padding: '8px 14px',
+                    borderRadius: '12px',
+                    background: resolvedTextBg,
+                    backdropFilter: resolvedTextBg === 'transparent' ? 'none' : 'blur(4px)',
+                    fontSize: '0.95rem',
+                    fontWeight: 700,
+                    lineHeight: 1.38,
+                    textShadow:
+                      resolvedTextBg === 'transparent'
+                        ? '0 2px 10px rgba(0,0,0,0.9)'
+                        : 'none',
+                    ['--story-text-c' as string]: resolvedCaptionColor,
+                    color: resolvedCaptionColor,
+                    wordBreak: 'break-word',
+                  } as React.CSSProperties}
+                >
+                  {currentStory.caption}
+                </div>
+              )}
+
+              {/* CTA fijo limpio abajo */}
+              <div
+                style={{
+                  position: 'absolute',
+                  left: '16px',
+                  right: '16px',
+                  bottom: 'calc(env(safe-area-inset-bottom, 0px) + 22px)',
+                  zIndex: 25,
+                }}
+              >
+                <a
+                  href="/comprar"
+                  className="btn-story-cta story-custom-colored-text"
+                  onClick={(e) => e.stopPropagation()}
+                  style={{
+                    display: 'block',
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    ['--story-text-c' as string]: resolvedCtaTextColor,
+                    color: resolvedCtaTextColor,
+                  } as React.CSSProperties}
+                >
+                  {currentStory.ctaText}
+                </a>
+              </div>
+            </>
+          ) : (
+            /* MODO 2: LAYOUT CLÁSICO PARA HISTORIAS DE COMERCIOS SIN COORDENADAS PERSONALIZADAS */
+            <div
+              className="story-modal-overlay-text"
               style={{
-                color: currentStory.textColor || 'rgba(255,255,255,0.95)',
-                background: currentStory.textBgColor || 'rgba(0,0,0,0.45)',
-                padding: '6px 12px',
-                borderRadius: '8px',
-                backdropFilter: 'blur(4px)',
-                display: 'inline-block',
-                margin: '6px 0 12px 0',
-                lineHeight: 1.4,
+                zIndex: 20,
+                paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)',
               }}
             >
-              {currentStory.caption}
-            </p>
-            <a
-              href="/comprar"
-              className="btn-story-cta"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {currentStory.ctaText}
-            </a>
-          </div>
+              {resolvedBadgeText.trim().length > 0 && (
+                <span
+                  className="story-icon-pill story-custom-colored-text"
+                  style={{
+                    ['--story-text-c' as string]: resolvedBadgeColor,
+                    color: resolvedBadgeColor,
+                  } as React.CSSProperties}
+                >
+                  {resolvedBadgeText}
+                </span>
+              )}
+              <h3
+                className="story-custom-colored-text"
+                style={{
+                  ['--story-text-c' as string]: resolvedHeadlineColor,
+                  color: resolvedHeadlineColor,
+                } as React.CSSProperties}
+              >
+                {currentStory.headline}
+              </h3>
+              <p
+                className="story-custom-colored-text"
+                style={{
+                  ['--story-text-c' as string]: resolvedCaptionColor,
+                  color: resolvedCaptionColor,
+                  background: resolvedTextBg,
+                  padding: '6px 12px',
+                  borderRadius: '8px',
+                  backdropFilter: 'blur(4px)',
+                  display: 'inline-block',
+                  margin: '6px 0 12px 0',
+                  lineHeight: 1.4,
+                } as React.CSSProperties}
+              >
+                {currentStory.caption}
+              </p>
+              <a
+                href="/comprar"
+                className="btn-story-cta story-custom-colored-text"
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  ['--story-text-c' as string]: resolvedCtaTextColor,
+                  color: resolvedCtaTextColor,
+                } as React.CSSProperties}
+              >
+                {currentStory.ctaText}
+              </a>
+            </div>
+          )}
         </div>
       </div>
     </div>

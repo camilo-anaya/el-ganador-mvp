@@ -15,6 +15,8 @@ import { supabase, uploadStoryToSupabase, uploadKybDocumentToSupabase, uploadLeg
 import { getBusinessNotifications, markBusinessNotificationsAsRead, addBusinessNotification, dismissBusinessNotification, clearBusinessNotifications, BusinessNotification } from '@/lib/notifications';
 import { useTheme } from '@/context/ThemeContext';
 import Formulario8Modal from '@/components/Formulario8Modal';
+import StoryCreatorModal from '@/components/StoryCreatorModal';
+import { prepareStoryMedia, saveCustomStory, type StoredStory } from '@/lib/storyStorage';
 
 function PanelEmpresarioContent() {
   const router = useRouter();
@@ -29,6 +31,7 @@ function PanelEmpresarioContent() {
   const [selectedStoryFile, setSelectedStoryFile] = useState<File | null>(null);
   const [isUploadingStory, setIsUploadingStory] = useState(false);
   const [storyUploadStatus, setStoryUploadStatus] = useState<string | null>(null);
+  const [showStoryStudio, setShowStoryStudio] = useState<boolean>(false);
   const [apiOrders, setApiOrders] = useState<any[]>([]);
   const [drawsRevenue, setDrawsRevenue] = useState<any[]>([]);
   const [ordersLoading, setOrdersLoading] = useState<boolean>(false);
@@ -531,8 +534,8 @@ function PanelEmpresarioContent() {
       });
     } else {
       setVideoError(null);
-      fileToDataUrl(file).then((dataUrl) => {
-        setStoryMedia(dataUrl);
+      prepareStoryMedia(file).then((prepared) => {
+        setStoryMedia(prepared.mediaUrl);
         setStoryMediaType('image');
       });
     }
@@ -870,13 +873,11 @@ function PanelEmpresarioContent() {
       if (selectedStoryFile) {
         const merchantId = `merchant_${storeName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
         const uploadRes = await uploadStoryToSupabase(selectedStoryFile, merchantId);
-        if (uploadRes && uploadRes.url) {
+        if (uploadRes && uploadRes.url && !uploadRes.isMock && !uploadRes.url.startsWith('blob:')) {
           finalMediaUrl = uploadRes.url;
-          if (uploadRes.isMock) {
-            setStoryUploadStatus('Previsualización local activa (Configura tus llaves de Supabase en .env.local para almacenamiento en la nube)');
-          } else {
-            setStoryUploadStatus('¡Video/Foto subido exitosamente a Supabase Storage (bucket stories)!');
-          }
+          setStoryUploadStatus('¡Video/Foto subido exitosamente a Supabase Storage (bucket stories)!');
+        } else {
+          setStoryUploadStatus('Historia guardada en almacenamiento persistente de 24 horas.');
         }
       }
     } catch (err) {
@@ -886,8 +887,7 @@ function PanelEmpresarioContent() {
     }
 
     const now = Date.now();
-    const existing = JSON.parse(localStorage.getItem('elganador_custom_stories') || '[]');
-    existing.unshift({
+    await saveCustomStory({
       id: `story-${now}`,
       merchant: storeName,
       shortName: storeName.split(' ')[0],
@@ -895,18 +895,15 @@ function PanelEmpresarioContent() {
       avatar: logoPhoto,
       storyImage: finalMediaUrl,
       mediaType: storyMediaType,
+      videoUrl: storyMediaType === 'video' ? finalMediaUrl : undefined,
       headline: storyHeadline,
       caption: storeBio,
       timeAgo: 'Ahora mismo',
       ctaText: 'Participar en esta tienda →',
       createdAt: now,
-      expiresAt: now + 86400000, // 24 Horas exactas (86.400.000 ms)
+      expiresAt: now + 86400000,
+      isUserCreated: true,
     });
-
-    localStorage.setItem('elganador_custom_stories', JSON.stringify(existing));
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event('elganador_stories_updated'));
-    }
     setStoryPublished(true);
     setTimeout(() => {
       setStoryPublished(false);
@@ -2301,6 +2298,24 @@ function PanelEmpresarioContent() {
                     ℹ️ {storyUploadStatus}
                   </div>
                 )}
+                <button
+                  type="button"
+                  onClick={() => setShowStoryStudio(true)}
+                  style={{
+                    width: "100%",
+                    padding: "12px 14px",
+                    borderRadius: "12px",
+                    border: "1.5px solid #007AFF",
+                    background: "rgba(0, 122, 255, 0.12)",
+                    color: "#007AFF",
+                    fontWeight: 800,
+                    fontSize: "0.88rem",
+                    cursor: "pointer",
+                    marginBottom: "8px",
+                  }}
+                >
+                  🎨 Personalizar Colores y Mover Textos (Estilo Instagram)
+                </button>
                 <button type="submit" className="btn-submit-gold" disabled={isUploadingStory}>
                   {isUploadingStory
                     ? '⏳ Subiendo a Supabase Storage...'
@@ -2309,6 +2324,29 @@ function PanelEmpresarioContent() {
                     : '🚀 Publicar Estado Oficial (Supabase Storage)'}
                 </button>
               </form>
+              {showStoryStudio && (
+                <StoryCreatorModal
+                  mediaUrl={storyMedia}
+                  avatarUrl={logoPhoto}
+                  isVideo={storyMediaType === "video"}
+                  theme={theme}
+                  onClose={() => setShowStoryStudio(false)}
+                  onChangeMedia={() => setShowStoryStudio(false)}
+                  onPublish={async (story: StoredStory) => {
+                    await saveCustomStory({
+                      ...story,
+                      merchant: storeName,
+                      shortName: storeName.split(" ")[0],
+                      icon: "🏪",
+                      avatar: logoPhoto,
+                    });
+                    setShowStoryStudio(false);
+                    setStoryPublished(true);
+                    setStoryUploadStatus("🎉 ¡Historia personalizada publicada por 24 horas!");
+                    setTimeout(() => { setStoryPublished(false); setStoryUploadStatus(null); }, 4500);
+                  }}
+                />
+              )}
             </section>
           )}
 
