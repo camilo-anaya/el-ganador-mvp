@@ -197,6 +197,103 @@ create policy "Carga permitida en elganador-storage"
 on storage.objects for insert
 with check (bucket_id = 'elganador-storage');
 
+-- 12. HISTORIAS PÚBLICAS MULTIUSUARIO (24 HORAS + ESTILOS INSTAGRAM)
+create table if not exists public.public_stories (
+  id text primary key,
+  merchant text not null default 'Tu Historia',
+  short_name text not null default 'Tú',
+  icon text not null default '✨',
+  avatar text not null default '',
+  story_image text not null,
+  media_type text not null default 'image',
+  video_url text,
+  headline text not null default '',
+  caption text not null default '',
+  badge_text text not null default '',
+  cta_text text not null default 'Ver Sorteos Activos →',
+  style_json text not null default '{}',
+  created_at_ms bigint not null,
+  expires_at_ms bigint not null
+);
+
+-- 13. CHAT OFICIAL DE ENTREGA DE PREMIOS
+create table if not exists public.prize_chat_messages (
+  id text primary key,
+  room_id text not null,
+  sender_role text not null,
+  sender_name text not null,
+  message text not null,
+  created_at text not null
+);
+create index if not exists prize_chat_room_created_idx
+  on public.prize_chat_messages(room_id, created_at asc);
+
+-- 14. CONTROL DE OPERADOR SOLVIO (APROBACIÓN RIFAS, CIERRE CONGELADO, ACTAS INMUTABLES Y KYB)
+create table if not exists public.operator_draw_reviews (
+  draw_id text primary key,
+  review_status text not null default 'pending_review',
+  sales_closed integer not null default 0,
+  sales_closed_at text,
+  eligible_count integer not null default 0,
+  eligible_tickets_json text,
+  eligible_hash text,
+  winner_ticket text,
+  winner_name text,
+  winner_email text,
+  winner_seed_hash text,
+  acta_hash text,
+  drawn_at text,
+  operator_notes text not null default '',
+  reviewed_by text not null default '',
+  updated_at text not null
+);
+
+create table if not exists public.operator_merchant_reviews (
+  account_id text primary key,
+  kyb_status text not null default 'pending',
+  notes text not null default '',
+  reviewed_by text not null default '',
+  updated_at text not null
+);
+
+create table if not exists public.operator_audit_log (
+  id text primary key,
+  actor text not null,
+  entity_type text not null,
+  entity_id text not null,
+  action text not null,
+  details_json text not null,
+  entry_hash text not null,
+  created_at text not null
+);
+
+-- 15. CORREOS TRANSACCIONALES (RESEND) Y RECUPERACIÓN DE CONTRASEÑA
+create table if not exists public.email_logs (
+  id text primary key,
+  recipient text not null,
+  subject text not null,
+  template text not null,
+  status text not null,
+  provider_id text,
+  error_detail text,
+  created_at text not null
+);
+
+create table if not exists public.password_reset_tokens (
+  token_hash text primary key,
+  account_id text not null,
+  email text not null,
+  code_hash text not null,
+  expires_at text not null,
+  used_at text,
+  created_at text not null
+);
+
+-- 16. BUCKETS ADICIONALES DE SUPABASE STORAGE (PREMIOS E HISTORIAS)
+insert into storage.buckets (id, name, public)
+values ('product-images', 'product-images', true), ('stories', 'stories', true)
+on conflict (id) do update set public = true;
+
 -- ============================================================================
 -- FIN DEL ESQUEMA MAESTRO
 -- ============================================================================
