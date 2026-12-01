@@ -21,8 +21,14 @@ function getPostgresPool() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("Configura DATABASE_URL para guardar los datos en Supabase.");
   if (!globalThis.elGanadorPool) {
+    const needsSsl =
+      connectionString.includes("supabase.co") ||
+      connectionString.includes("supabase.com") ||
+      connectionString.includes("sslmode=require") ||
+      process.env.VERCEL === "1";
     globalThis.elGanadorPool = new Pool({
       connectionString,
+      ssl: needsSsl ? { rejectUnauthorized: false } : undefined,
       max: Number(process.env.PG_POOL_SIZE ?? (process.env.VERCEL ? 2 : 5)),
       idleTimeoutMillis: 10_000,
       connectionTimeoutMillis: 8_000,
