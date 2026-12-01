@@ -399,7 +399,21 @@ function IngresoContent() {
     try {
       localStorage.setItem("el_ganador_role", targetRole);
 
-      // Inicia OAuth oficial con Google vía Supabase
+      // 1. Priorizar Google OAuth directo en nuestro propio dominio (sin mostrar supabase.co)
+      try {
+        const checkRes = await fetch("/api/auth/google/start?check=1", { cache: "no-store" });
+        if (checkRes.ok) {
+          const checkJson = (await checkRes.json()) as { directEnabled?: boolean };
+          if (checkJson.directEnabled) {
+            window.location.href = `/api/auth/google/start?role=${encodeURIComponent(targetRole)}`;
+            return;
+          }
+        }
+      } catch {
+        // Fallback temporal a Supabase OAuth mientras se agregan GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en Vercel
+      }
+
+      // 2. Respaldo automático vía Supabase OAuth si aún no se configuran las credenciales directas en Vercel
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {

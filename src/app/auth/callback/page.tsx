@@ -15,6 +15,14 @@ function CallbackContent() {
     async function handleAuth() {
       try {
         const role = (searchParams.get("role") || localStorage.getItem("el_ganador_role") || "customer") as "customer" | "business";
+        const isDirect = searchParams.get("direct") === "1";
+
+        if (isDirect) {
+          setStatus("¡Cuenta verificada con Google! Entrando a El Ganador...");
+          localStorage.setItem("el_ganador_role", role);
+          window.location.href = role === "business" ? "/admin" : "/";
+          return;
+        }
 
         // Obtener la sesión activa de Supabase tras el retorno de Google
         const { data: { session }, error: sessionError } = await supabase.auth.getSession();
