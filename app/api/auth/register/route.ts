@@ -1,5 +1,88 @@
-// src/app/api/auth/register/route.ts
+// app/api/auth/register/route.ts
+import { randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
+import { createSession, hashPassword } from '../../../../lib/auth';
+import { query } from '../../../../lib/db';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+async function upsertAccountInDb(params: {
+  id: string;
+  role: 'customer' | 'business';
+  displayName: string;
+  email: string;
+  password: string;
+  businessName?: string;
+  city?: string;
+  address?: string;
+  phone?: string;
+  taxId?: string;
+  identityNumber?: string;
+}) {
+  const cleanEmail = params.email.trim().toLowerCase();
+  const safePassword = params.password && params.password.length >= 6 ? params.password : randomBytes(16).toString('hex');
+  const { salt, hash } = hashPassword(safePassword);
+  const now = new Date().toISOString();
+
+  const existing = await query<{ id: string }>(
+    `SELECT id FROM business_accounts WHERE LOWER(email) = $1 LIMIT 1`,
+    [cleanEmail]
+  );
+
+  if (existing.rows[0]?.id) {
+    const existingId = existing.rows[0].id;
+    await query(
+      `UPDATE business_accounts
+       SET display_name = $1,
+           password_salt = $2,
+           password_hash = $3,
+           business_city = COALESCE(NULLIF($4, ''), business_city),
+           business_phone = COALESCE(NULLIF($5, ''), business_phone),
+           account_status = 'active'
+       WHERE id = $6`,
+      [params.displayName, salt, hash, params.city || '', params.phone || '', existingId]
+    );
+    return existingId;
+  }
+
+  await query(
+    `INSERT INTO business_accounts (
+      id, role, display_name, email, password_salt, password_hash,
+      business_name, business_city, business_description, category,
+      plan, created_at, entity_type, legal_name, tax_id, identity_number,
+      business_phone, business_address, business_photo_url, account_status, plan_expires_at
+    ) VALUES (
+      $1, $2, $3, $4, $5, $6,
+      $7, $8, $9, $10,
+      $11, $12, $13, $14, $15, $16,
+      $17, $18, $19, 'active', NULL
+    )`,
+    [
+      params.id,
+      params.role,
+      params.displayName,
+      cleanEmail,
+      salt,
+      hash,
+      params.role === 'business' ? (params.businessName || params.displayName) : '',
+      params.city || 'Colombia',
+      params.role === 'business' ? 'Comercio registrado en El Ganador' : '',
+      params.role === 'business' ? 'General' : '',
+      params.role === 'business' ? 'basico' : 'cliente',
+      now,
+      params.role === 'business' ? 'juridica' : 'natural',
+      params.displayName,
+      params.taxId || '',
+      params.identityNumber || '',
+      params.phone || '',
+      params.address || '',
+      '',
+    ]
+  );
+
+  return params.id;
+}
 
 export async function POST(request: Request) {
   try {
@@ -20,7 +103,6 @@ export async function POST(request: Request) {
         password,
         idFrontFileName,
         idBackFileName,
-        ageConfirmed,
       } = body;
 
       if (!fullName || !phone || !email || !password) {
@@ -52,8 +134,25 @@ export async function POST(request: Request) {
         }
       }
 
+      const generatedId = `CLI-${Date.now()}`;
+      let persistedId = generatedId;
+      try {
+        persistedId = await upsertAccountInDb({
+          id: generatedId,
+          role: 'customer',
+          displayName: String(fullName).trim(),
+          email: String(email).trim(),
+          password: String(password),
+          city: String(city || 'Colombia'),
+          phone: String(phone || ''),
+          identityNumber: String(docNumber || ''),
+        });
+      } catch (dbErr) {
+        console.warn('Registro cliente: advertencia guardando en DB:', dbErr);
+      }
+
       const clientRecord = {
-        id: `CLI-${Date.now()}`,
+        id: persistedId,
         role: 'buyer',
         fullName,
         docType,
@@ -61,7 +160,7 @@ export async function POST(request: Request) {
         birthDate,
         phone,
         city,
-        email,
+        email: String(email).trim().toLowerCase(),
         documents: {
           cedulaFrontal: idFrontFileName,
           cedulaTrasera: idBackFileName,
@@ -71,11 +170,17 @@ export async function POST(request: Request) {
         authorizedAt: new Date().toISOString(),
       };
 
-      return NextResponse.json({
+      const response = NextResponse.json({
         authorized: true,
         message: 'Identidad y Cédula (ambos lados) verificadas. Cliente autorizado en base de datos.',
         user: clientRecord,
       });
+
+      try {
+        return await createSession(response, persistedId, 'customer');
+      } catch {
+        return response;
+      }
     }
 
     // 2. VALIDACIÓN Y AUTORIZACIÓN DE EMPRESA (COMERCIO ALIADO)
@@ -89,6 +194,7 @@ export async function POST(request: Request) {
         address,
         phone,
         email,
+        password,
         camaraIssueDate,
         rutFileName,
         camaraFileName,
@@ -138,8 +244,28 @@ export async function POST(request: Request) {
         );
       }
 
+      const generatedId = `EMP-${Date.now()}`;
+      let persistedId = generatedId;
+      try {
+        persistedId = await upsertAccountInDb({
+          id: generatedId,
+          role: 'business',
+          displayName: String(legalRepName).trim(),
+          email: String(email).trim(),
+          password: String(password || ''),
+          businessName: String(businessName).trim(),
+          city: String(city || 'Colombia'),
+          address: String(address || ''),
+          phone: String(phone || ''),
+          taxId: String(nit || ''),
+          identityNumber: String(legalRepId || ''),
+        });
+      } catch (dbErr) {
+        console.warn('Registro empresa: advertencia guardando en DB:', dbErr);
+      }
+
       const companyRecord = {
-        id: `EMP-${Date.now()}`,
+        id: persistedId,
         role: 'business',
         businessName,
         nit,
@@ -148,7 +274,7 @@ export async function POST(request: Request) {
         city,
         address,
         phone,
-        email,
+        email: String(email).trim().toLowerCase(),
         documents: {
           rut: rutFileName,
           camaraComercio: camaraFileName,
@@ -161,11 +287,17 @@ export async function POST(request: Request) {
         authorizedAt: new Date().toISOString(),
       };
 
-      return NextResponse.json({
+      const response = NextResponse.json({
         authorized: true,
         message: 'Expediente legal completo y Cédula (ambos lados) verificada. Empresa autorizada.',
         user: companyRecord,
       });
+
+      try {
+        return await createSession(response, persistedId, 'business');
+      } catch {
+        return response;
+      }
     }
 
     return NextResponse.json({ authorized: false, error: 'Rol inválido.' }, { status: 400 });

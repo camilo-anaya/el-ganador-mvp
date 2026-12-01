@@ -80,11 +80,38 @@ export async function POST(request: Request) {
     }
 
     const { salt, hash } = hashPassword(newPassword);
+    const cleanEmail = record.email.trim().toLowerCase();
 
-    await query(
-      `UPDATE business_accounts SET password_salt = $1, password_hash = $2 WHERE id = $3`,
-      [salt, hash, record.account_id]
+    // Verificar si la cuenta ya existe en business_accounts; si no (ej. cuenta Google o nueva), crearla activada
+    const existingAcc = await query<{ id: string }>(
+      `SELECT id FROM business_accounts WHERE LOWER(email) = $1 LIMIT 1`,
+      [cleanEmail]
     );
+
+    let finalAccountId = existingAcc.rows[0]?.id;
+    if (finalAccountId) {
+      await query(
+        `UPDATE business_accounts SET password_salt = $1, password_hash = $2, account_status = 'active' WHERE id = $3`,
+        [salt, hash, finalAccountId]
+      );
+    } else {
+      finalAccountId = `usr-${Date.now()}`;
+      const displayName = cleanEmail.split("@")[0] || "Usuario El Ganador";
+      await query(
+        `INSERT INTO business_accounts (
+          id, role, display_name, email, password_salt, password_hash,
+          business_name, business_city, business_description, category,
+          plan, created_at, entity_type, legal_name, tax_id, identity_number,
+          business_phone, business_address, business_photo_url, account_status, plan_expires_at
+        ) VALUES (
+          $1, 'customer', $2, $3, $4, $5,
+          '', 'Colombia', '', '',
+          'cliente', $6, 'natural', $2, '', '',
+          '', '', '', 'active', NULL
+        )`,
+        [finalAccountId, displayName, cleanEmail, salt, hash, nowIso]
+      );
+    }
 
     await query(
       `UPDATE password_reset_tokens SET used_at = $1 WHERE token_hash = $2`,
@@ -92,7 +119,7 @@ export async function POST(request: Request) {
     );
 
     // Invalidar sesiones previas por seguridad
-    await query(`DELETE FROM business_sessions WHERE account_id = $1`, [record.account_id]).catch(() => {});
+    await query(`DELETE FROM business_sessions WHERE account_id = $1`, [finalAccountId]).catch(() => {});
 
     return NextResponse.json({
       ok: true,

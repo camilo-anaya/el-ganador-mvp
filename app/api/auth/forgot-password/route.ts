@@ -46,13 +46,8 @@ export async function POST(request: Request) {
     );
 
     const account = rows[0];
-    // Respuesta neutral para no revelar si un correo existe o no
-    if (!account) {
-      return NextResponse.json({
-        ok: true,
-        message: "Si ese correo está registrado, enviamos un enlace y código de 6 dígitos para restablecer tu contraseña.",
-      });
-    }
+    const targetAccountId = account?.id || `usr-reset-${Date.now()}`;
+    const targetName = account?.display_name || email.split("@")[0] || "Usuario";
 
     const rawToken = randomBytes(32).toString("base64url");
     const tokenHash = createHash("sha256").update(rawToken).digest("hex");
@@ -65,25 +60,35 @@ export async function POST(request: Request) {
     await query(
       `INSERT INTO password_reset_tokens (token_hash, account_id, email, code_hash, expires_at, used_at, created_at)
        VALUES ($1, $2, $3, $4, $5, NULL, $6)`,
-      [tokenHash, account.id, account.email.toLowerCase(), codeHash, expiresAt, now.toISOString()]
+      [tokenHash, targetAccountId, email, codeHash, expiresAt, now.toISOString()]
     );
 
     const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || new URL(request.url).origin).replace(/\/$/, "");
-    const resetUrl = `${baseUrl}/recuperar-clave?token=${encodeURIComponent(rawToken)}&email=${encodeURIComponent(account.email)}`;
+    const resetUrl = `${baseUrl}/recuperar-clave?token=${encodeURIComponent(rawToken)}&email=${encodeURIComponent(email)}`;
 
     const mailResult = await sendPasswordResetEmail({
-      to: account.email,
-      name: account.display_name || "Usuario",
+      to: email,
+      name: targetName,
       resetUrl,
       code,
     });
 
+    if (!mailResult.sent) {
+      const detail = mailResult.error || "Verifica RESEND_API_KEY y EMAIL_FROM en Vercel.";
+      return NextResponse.json(
+        {
+          ok: false,
+          emailDelivered: false,
+          error: `No se pudo enviar el correo: ${detail}`,
+        },
+        { status: 502 }
+      );
+    }
+
     return NextResponse.json({
       ok: true,
-      emailDelivered: mailResult.sent,
-      message: mailResult.sent
-        ? "Te enviamos un correo con el enlace y tu código de 6 dígitos (revisa también Spam/Promociones)."
-        : "Solicitud registrada. Configura RESEND_API_KEY en Vercel para envío inmediato al correo electrónico.",
+      emailDelivered: true,
+      message: "✅ ¡Correo enviado! Revisa tu bandeja de entrada (o Spam) e ingresa el código de 6 dígitos.",
     });
   } catch (err) {
     console.error("POST /api/auth/forgot-password error:", err);
