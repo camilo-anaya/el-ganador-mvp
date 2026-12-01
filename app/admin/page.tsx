@@ -1229,6 +1229,9 @@ export default function AdminPage() {
           <a className="adminHeaderLiveBtn portalTextLink" href="/sorteo-en-vivo?demo=1&fullscreen=1">
             <span>🔴 Balotera 3D en Vivo</span>
           </a>
+          <a className="adminHeaderLink portalTextLink" href="/admin/operador" style={{ fontWeight: 800, color: "#0369a1", background: "#e0f2fe", borderColor: "#7dd3fc" }}>
+            <span>🛡️ Control de Operador</span>
+          </a>
           <a className="adminHeaderLink portalTextLink" href="/verificar">
             <span>🛡️ Verificador Notarial</span>
           </a>

@@ -897,21 +897,18 @@ function IngresoContent() {
 
             {/* Enlace Olvidaste tu contraseña */}
             <div style={{ textAlign: 'right', marginTop: '-2px' }}>
-              <button
-                type="button"
-                onClick={() => alert("Te enviaremos un código de recuperación a tu WhatsApp.")}
+              <a
+                href="/recuperar-clave"
                 style={{
-                  background: 'none',
-                  border: 'none',
                   color: isDark ? '#cbd5e1' : '#047857',
-                  fontSize: '10.5px',
+                  fontSize: '11px',
                   fontWeight: 700,
-                  cursor: 'pointer',
-                  padding: 0
+                  textDecoration: 'none',
+                  display: 'inline-block',
                 }}
               >
                 ¿Olvidaste tu contraseña?
-              </button>
+              </a>
             </div>
 
             {/* Botón Iniciar Sesión (Negro Obsidiana Compacto) */}
@@ -2470,6 +2467,22 @@ function IngresoContent() {
                   onChange={(e) => setPcPassword(e.target.value)}
                 />
               </label>
+
+              {mode === "login" && (
+                <div style={{ textAlign: "right", marginTop: "-4px", marginBottom: "4px" }}>
+                  <a
+                    href="/recuperar-clave"
+                    style={{
+                      color: "#0284c7",
+                      fontSize: "12px",
+                      fontWeight: 800,
+                      textDecoration: "none",
+                    }}
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </a>
+                </div>
+              )}
 
               {mode === "register" && role === "business" && (
                 <div style={{ padding: "12px", borderRadius: "10px", background: "rgba(0, 122, 255, 0.08)", border: "1px solid rgba(56, 189, 248, 0.35)", display: "flex", flexDirection: "column", gap: "8px", margin: "6px 0" }}>

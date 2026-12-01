@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { query, withTransaction } from "../../../../../lib/db";
 import { advancePlanExpiry, getPlan, plans } from "../../../../../lib/plans";
 import { verifyWompiEvent } from "../../../../../lib/wompi";
+import { sendTicketReceiptEmail } from "../../../../../lib/email";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -54,6 +55,14 @@ export async function POST(request: Request) {
   if (reference.startsWith("tik_") || reference.startsWith("TKT-") || reference.startsWith("tkt_")) {
     const rawId = reference.replace(/^(tik_|TKT-|tkt_)/, "");
     try {
+      let approvedEmailPayload: {
+        to: string;
+        buyerName: string;
+        drawId: string;
+        ticketNumbers: string[];
+        amountCop: number;
+      } | null = null;
+
       await withTransaction(async (tx) => {
         const partResult = await tx.query(
           `SELECT id, draw_id, total_amount, buyer_name, buyer_email, ticket_numbers, status
@@ -81,6 +90,7 @@ export async function POST(request: Request) {
         }
 
         if (status === "APPROVED") {
+          const alreadySold = part.status === "sold";
           // Marcar participación como vendida/pagada
           await tx.query(
             `UPDATE participations SET status = 'sold' WHERE id = $1`,
@@ -109,6 +119,25 @@ export async function POST(request: Request) {
               ]
             );
           } catch {}
+
+          if (!alreadySold && part.buyer_email) {
+            let parsedNums: string[] = [];
+            try {
+              const arr = JSON.parse(part.ticket_numbers || "[]");
+              if (Array.isArray(arr)) parsedNums = arr.map((x) => String(x));
+            } catch {
+              parsedNums = String(part.ticket_numbers || "")
+                .split(/[,\s]+/)
+                .filter(Boolean);
+            }
+            approvedEmailPayload = {
+              to: part.buyer_email,
+              buyerName: part.buyer_name || "Participante",
+              drawId: part.draw_id,
+              ticketNumbers: parsedNums,
+              amountCop: Math.round(amountInCents / 100),
+            };
+          }
         } else if (status === "DECLINED" || status === "ERROR" || status === "VOIDED") {
           // Liberar boletas si el pago falló o fue anulado
           await tx.query(
@@ -121,6 +150,30 @@ export async function POST(request: Request) {
           );
         }
       });
+
+      // Enviar comprobante oficial por correo al comprador (no bloquea ni revierte el webhook)
+      if (approvedEmailPayload) {
+        const payload = approvedEmailPayload as {
+          to: string;
+          buyerName: string;
+          drawId: string;
+          ticketNumbers: string[];
+          amountCop: number;
+        };
+        let drawTitle = `Sorteo ${payload.drawId}`;
+        try {
+          const dRes = await query<{ title: string }>("SELECT title FROM draws WHERE id = $1 LIMIT 1", [payload.drawId]);
+          if (dRes.rows[0]?.title) drawTitle = dRes.rows[0].title;
+        } catch {}
+        await sendTicketReceiptEmail({
+          to: payload.to,
+          buyerName: payload.buyerName,
+          drawTitle,
+          ticketNumbers: payload.ticketNumbers,
+          amountCop: payload.amountCop,
+          reference,
+        }).catch((mailErr) => console.warn("No se pudo enviar correo de comprobante:", mailErr));
+      }
 
       return NextResponse.json({ received: true, type: "ticket", status });
     } catch (err) {

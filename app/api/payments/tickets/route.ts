@@ -100,6 +100,29 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "No encontramos la reserva seleccionada o ya expiró." }, { status: 404 });
     }
 
+    // Bloqueo de seguridad: impedir compras si el operador cerró ventas o el sorteo ya se ejecutó
+    try {
+      const lockRes = await query<{ sales_closed: number; review_status: string }>(
+        `SELECT sales_closed, review_status FROM operator_draw_reviews WHERE draw_id = $1 LIMIT 1`,
+        [part.draw_id]
+      );
+      const lock = lockRes.rows[0];
+      if (
+        lock &&
+        (Number(lock.sales_closed) === 1 ||
+          lock.review_status === "sales_closed" ||
+          lock.review_status === "drawn" ||
+          lock.review_status === "rejected")
+      ) {
+        return NextResponse.json(
+          { error: "Las ventas de este sorteo ya fueron cerradas oficialmente para el juego en vivo." },
+          { status: 409 }
+        );
+      }
+    } catch {
+      // Si la tabla de operador aún no se ha inicializado, continuar con el flujo normal
+    }
+
     const publicKey = process.env.NEXT_PUBLIC_WOMPI_PUB_KEY || process.env.WOMPI_PUBLIC_KEY || "";
     const integritySecret = process.env.WOMPI_INTEGRITY_SECRET ?? "";
     const eventsSecret = process.env.WOMPI_EVENTS_SECRET ?? "";
