@@ -153,6 +153,25 @@ export async function loadCustomStories(): Promise<StoredStory[]> {
     }
   }
 
+  // 3. Sincronizar historias multiusuario desde el servidor (/api/stories)
+  if (typeof window !== 'undefined' && typeof fetch === 'function') {
+    try {
+      const res = await fetch('/api/stories', { cache: 'no-store' });
+      if (res.ok) {
+        const data = (await res.json()) as { stories?: StoredStory[] };
+        if (Array.isArray(data.stories)) {
+          for (const remote of data.stories) {
+            if (isStoryStillValid(remote, now) && !byId.has(remote.id)) {
+              byId.set(remote.id, remote);
+            }
+          }
+        }
+      }
+    } catch {
+      // Modo offline o fallo de red: mantener intactas las historias de IndexedDB
+    }
+  }
+
   const validSorted = Array.from(byId.values()).sort(
     (a, b) => (b.createdAt || 0) - (a.createdAt || 0)
   );
@@ -196,7 +215,19 @@ export async function saveCustomStory(story: StoredStory): Promise<StoredStory[]
     });
   }
 
-  // 2. Cargar lista actualizada y sincronizar copia ligera en localStorage
+  // 2. Sincronizar en la nube (/api/stories) para visibilidad multiusuario
+  if (typeof window !== 'undefined' && typeof fetch === 'function') {
+    const mediaLen = (normalized.storyImage?.length || 0) + (normalized.avatar?.length || 0);
+    if (mediaLen < 4_200_000) {
+      fetch('/api/stories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(normalized),
+      }).catch(() => {});
+    }
+  }
+
+  // 3. Cargar lista actualizada y sincronizar copia ligera en localStorage
   const all = await loadCustomStories();
   const hasNew = all.some((s) => s.id === normalized.id);
   const finalList = hasNew ? all : [normalized, ...all];
@@ -226,6 +257,12 @@ export async function deleteCustomStory(storyId: string): Promise<StoredStory[]>
 
   const ls = readLocalStorageStories().filter((s) => s.id !== storyId);
   trySyncToLocalStorage(ls);
+
+  if (typeof window !== 'undefined' && typeof fetch === 'function') {
+    await fetch(`/api/stories?id=${encodeURIComponent(storyId)}`, {
+      method: 'DELETE',
+    }).catch(() => {});
+  }
 
   const remaining = await loadCustomStories();
   if (typeof window !== 'undefined') {

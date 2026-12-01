@@ -39,9 +39,9 @@ const config: CapacitorConfig = {
       splashImmersive: true,
     },
     StatusBar: {
-      overlaysWebView: true,
-      style: "DARK" as any, // Usa "LIGHT" si tu barra superior es muy clara
-      backgroundColor: "#00000000",
+      overlaysWebView: false,
+      style: "LIGHT" as any,
+      backgroundColor: "#ffffff",
     },
     Keyboard: {
       resize: KeyboardResize.None,
