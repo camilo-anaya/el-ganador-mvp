@@ -74,6 +74,32 @@ export default function RootLayout({
   return (
     <html lang="es" suppressHydrationWarning>
       <head>
+        {/* Captura temprana de beforeinstallprompt y registro inmediato de Service Worker antes de hidratación React */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                try {
+                  window.__elganadorDeferredInstallPrompt = null;
+                  window.addEventListener('beforeinstallprompt', function(e) {
+                    e.preventDefault();
+                    window.__elganadorDeferredInstallPrompt = e;
+                    try { localStorage.removeItem('elganador_pwa_installed'); } catch(_) {}
+                    window.dispatchEvent(new Event('elganador:pwa-ready'));
+                  });
+                  window.addEventListener('appinstalled', function() {
+                    window.__elganadorDeferredInstallPrompt = null;
+                    try { localStorage.setItem('elganador_pwa_installed', '1'); } catch(_) {}
+                    window.dispatchEvent(new Event('elganador:pwa-installed'));
+                  });
+                  if ('serviceWorker' in navigator && !window.Capacitor) {
+                    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function() {});
+                  }
+                } catch(e) {}
+              })();
+            `,
+          }}
+        />
         {/* Script anti-parpadeo inmediato para Modo Claro y Modo Oscuro */}
         <script
           dangerouslySetInnerHTML={{
