@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { readSurface } from "../../lib/auth-role";
@@ -35,6 +35,86 @@ import "./page.css";
 type GameMode = "balotas" | "ruleta";
 type CartonSize = number;
 type DrawStage = "idle" | "countdown" | "mixing" | "suction" | "slowdown" | "reveal";
+
+const SpectatorWatchTimer = memo(function SpectatorWatchTimer({
+  durationRef,
+}: {
+  durationRef: MutableRefObject<number>;
+}) {
+  const [sec, setSec] = useState(() => durationRef.current);
+
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        setSec(durationRef.current);
+      }
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [durationRef]);
+
+  const mins = Math.floor(sec / 60);
+  const rem = sec % 60;
+  return <span className="tvSponsorSec">{`${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`}</span>;
+});
+
+const OfficialDrawCountdown = memo(function OfficialDrawCountdown({
+  targetMs,
+}: {
+  targetMs: number;
+}) {
+  const [cd, setCd] = useState({ days: 2, hours: 14, mins: 35, secs: 20 });
+
+  useEffect(() => {
+    const update = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      const diff = Math.max(0, targetMs - Date.now());
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      const secs = Math.floor((diff % (1000 * 60)) / 1000);
+      setCd((prev) =>
+        prev.days === days && prev.hours === hours && prev.mins === mins && prev.secs === secs
+          ? prev
+          : { days, hours, mins, secs }
+      );
+    };
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [targetMs]);
+
+  return (
+    <div className="officialDateCountdownBox">
+      <span className="countdownHeaderTag">
+        🔒 FECHA OFICIAL DE JUEGO (EL SORTEO SOLO SE EJECUTA AL CUMPLIRSE EL CONTEO)
+      </span>
+      <div style={{ fontSize: "12px", color: "#ffffff", fontWeight: 800, marginBottom: "6px" }}>
+        📅 Domingo Oficial · 8:00 PM (Supervisión Coljuegos)
+      </div>
+      <div className="countdownDigitsRow">
+        <div className="countdownUnit">
+          <span>{String(cd.days).padStart(2, "0")}</span>
+          <small>Días</small>
+        </div>
+        <span>:</span>
+        <div className="countdownUnit">
+          <span>{String(cd.hours).padStart(2, "0")}</span>
+          <small>Horas</small>
+        </div>
+        <span>:</span>
+        <div className="countdownUnit">
+          <span>{String(cd.mins).padStart(2, "0")}</span>
+          <small>Min</small>
+        </div>
+        <span>:</span>
+        <div className="countdownUnit">
+          <span style={{ color: "#f5b82e" }}>{String(cd.secs).padStart(2, "0")}</span>
+          <small>Seg</small>
+        </div>
+      </div>
+    </div>
+  );
+});
 
 const ACTIVE_DRAW_STORAGE_KEY = "eg_active_draw_session_v1";
 const DRAW_HISTORY_STORAGE_KEY = "eg_draw_history_v1";
@@ -360,31 +440,7 @@ export default function LiveDrawDemoPage() {
     return d.getTime();
   }, []);
 
-  const [officialCountdown, setOfficialCountdown] = useState<{ days: number; hours: number; mins: number; secs: number; isReached: boolean }>({
-    days: 2,
-    hours: 14,
-    mins: 35,
-    secs: 20,
-    isReached: false,
-  });
-
   const [isDemoModeActive, setIsDemoModeActive] = useState<boolean>(false);
-
-  useEffect(() => {
-    function updateCountdown() {
-      const now = Date.now();
-      const diff = Math.max(0, OFFICIAL_DRAW_TARGET_DATE_MS - now);
-      const isReached = diff <= 0;
-      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-      const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-      const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-      const secs = Math.floor((diff % (1000 * 60)) / 1000);
-      setOfficialCountdown({ days, hours, mins, secs, isReached });
-    }
-    updateCountdown();
-    const timer = setInterval(updateCountdown, 1000);
-    return () => clearInterval(timer);
-  }, [OFFICIAL_DRAW_TARGET_DATE_MS]);
 
   const [copiedHash, setCopiedHash] = useState<boolean>(false);
   const [showWinnerChatModal, setShowWinnerChatModal] = useState<boolean>(false);
@@ -496,7 +552,6 @@ export default function LiveDrawDemoPage() {
   const activeRevenuePct =
     activeTotalTickets > 0 ? Math.min(100, Math.round((activeSoldTickets / activeTotalTickets) * 100)) : 0;
   const [activeSpectatorCount, setActiveSpectatorCount] = useState<number>(1420);
-  const [spectatorDuration, setSpectatorDuration] = useState<number>(0);
   const [reactionCounts, setReactionCounts] = useState<Record<string, number>>({ "👏": 489, "🔥": 915, "🎉": 630, "❤️": 1240 });
   const [floatingReactions, setFloatingReactions] = useState<{ id: number; emoji: string; left: number }[]>([]);
   const spectatorSessionIdRef = useRef<string>("spec-init");
@@ -1040,12 +1095,11 @@ export default function LiveDrawDemoPage() {
       })
       .catch(() => {});
 
-    // Contador de tiempo en sala de espectador para retención CRM
+    // Contador liviano de tiempo en sala sin disparar re-renders cada segundo
     const secTimer = window.setInterval(() => {
-      setSpectatorDuration((prev) => {
-        spectatorDurationRef.current = prev + 1;
-        return prev + 1;
-      });
+      if (document.visibilityState === "visible") {
+        spectatorDurationRef.current += 1;
+      }
     }, 1000);
 
     const sendSpectatorHeartbeat = async () => {
@@ -1229,7 +1283,8 @@ export default function LiveDrawDemoPage() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    const isCompactMobile = typeof window !== "undefined" && window.innerWidth <= 900;
+    const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, isCompactMobile ? 1.5 : 2) : 1;
     const size = 480; // Diámetro nominal del chasis con escalado de alta fidelidad
     canvas.width = size * dpr;
     canvas.height = size * dpr;
@@ -1239,11 +1294,10 @@ export default function LiveDrawDemoPage() {
     const centerY = size / 2;
 
     const totalCount = eligibleNumbers.length;
-    // Balotas visibles según tamaño de cartón para máxima nitidez y fluidez a 60/120 FPS
-    // Para cartón de 100: EXACTAMENTE las 100 balotas completas (01 a 99)
-    // Para 200: 200 balotas completas. Para 500/1000: densidad optimizada de 120 balotas.
-    const renderCount = Math.min(totalCount, totalCount <= 200 ? totalCount : 120);
-    const ballRadius = renderCount <= 100 ? 18.5 : renderCount <= 200 ? 14 : 11;
+    // En móviles Android/iOS usamos densidad óptima (máx 55 balotas) para 60 FPS fluidos sin lag
+    const maxBalls = isCompactMobile ? 55 : totalCount <= 200 ? totalCount : 120;
+    const renderCount = Math.min(totalCount, maxBalls);
+    const ballRadius = renderCount <= 60 ? 20 : renderCount <= 100 ? 18.5 : renderCount <= 200 ? 14 : 11;
 
     // Pre-renderizado de sprite en Canvas Offscreen para aceleración por GPU.
     // Evita 21.600 asignaciones/segundo de createRadialGradient y garantiza 60/120 FPS fluidos.
@@ -1341,11 +1395,23 @@ export default function LiveDrawDemoPage() {
     });
 
     let running = true;
+    let idleSettleFrames = 0;
+    let wakeCheckTimer: number | null = null;
+    const ballFont = `900 ${renderCount <= 100 ? "11.5px" : "9.5px"} 'JetBrains Mono', -apple-system, Arial, sans-serif`;
+
+    function scheduleNextFrame() {
+      if (!running) return;
+      animFrameRef.current = requestAnimationFrame(render);
+    }
 
     function render() {
       if (!running || !ctx) return;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, size, size);
+
+      // Pausar renderizado si la pestaña no está visible
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        wakeCheckTimer = window.setTimeout(scheduleNextFrame, 350);
+        return;
+      }
 
       const currentStage = stageRef.current;
       const isCountdown = currentStage === "countdown";
@@ -1353,6 +1419,18 @@ export default function LiveDrawDemoPage() {
       const isSuction = currentStage === "suction";
       const isSlowdown = currentStage === "slowdown";
       const isIdleOrReveal = currentStage === "idle" || currentStage === "reveal";
+
+      if (isIdleOrReveal) {
+        idleSettleFrames += 1;
+      } else {
+        idleSettleFrames = 0;
+      }
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, size, size);
+      ctx.font = ballFont;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
 
       // Actualizar física de cada balota
       for (let i = 0; i < balls.length; i += 1) {
@@ -1481,21 +1559,31 @@ export default function LiveDrawDemoPage() {
 
         // Número de dos dígitos de alto contraste en negro carbón profundo
         ctx.fillStyle = "#09090b";
-        ctx.font = `900 ${renderCount <= 100 ? "11.5px" : "9.5px"} 'JetBrains Mono', -apple-system, Arial, sans-serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
         ctx.fillText(b.num, 0, 0.5);
 
         // Subrayado legal para balotas con riesgo de rotación (6 vs 9)
         if (hasAmbiguityRisk(b.num)) {
-          ctx.fillStyle = "#09090b";
           ctx.fillRect(-5, ballRadius * 0.34, 10, 1.3);
         }
 
         ctx.restore();
       }
 
-      animFrameRef.current = requestAnimationFrame(render);
+      // Reposo inteligente: una vez asentadas las balotas en modo espera/revelado, dormir el loop 60 FPS para liberar 100% CPU/GPU en Android
+      if (isIdleOrReveal && idleSettleFrames >= 75) {
+        wakeCheckTimer = window.setTimeout(() => {
+          if (!running) return;
+          if (stageRef.current !== "idle" && stageRef.current !== "reveal") {
+            idleSettleFrames = 0;
+            scheduleNextFrame();
+          } else {
+            wakeCheckTimer = window.setTimeout(render, 300);
+          }
+        }, 250);
+        return;
+      }
+
+      scheduleNextFrame();
     }
 
     render();
@@ -1503,6 +1591,7 @@ export default function LiveDrawDemoPage() {
     return () => {
       running = false;
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+      if (wakeCheckTimer) window.clearTimeout(wakeCheckTimer);
     };
   }, [canvasEl, mode, eligibleNumbers]);
 
@@ -2570,7 +2659,7 @@ export default function LiveDrawDemoPage() {
             drawAudio.attachMediaBank({ balotas: el });
           }}
           playsInline
-          preload="auto"
+          preload="none"
           crossOrigin="anonymous"
         >
           <source src="/audio/master-balotas-v6.m4a?v=fv9" type="audio/mp4" />
@@ -2582,7 +2671,7 @@ export default function LiveDrawDemoPage() {
             drawAudio.attachMediaBank({ ruleta: el });
           }}
           playsInline
-          preload="auto"
+          preload="none"
           crossOrigin="anonymous"
         >
           <source src="/audio/master-ruleta-v9.m4a?v=fv12" type="audio/mp4" />
@@ -2594,7 +2683,7 @@ export default function LiveDrawDemoPage() {
             drawAudio.attachMediaBank({ test: el });
           }}
           playsInline
-          preload="auto"
+          preload="none"
           crossOrigin="anonymous"
         >
           <source src="/audio/test-check-v5.m4a" type="audio/mp4" />
@@ -2606,7 +2695,7 @@ export default function LiveDrawDemoPage() {
             drawAudio.attachMediaBank({ voice: el });
           }}
           playsInline
-          preload="auto"
+          preload="none"
           crossOrigin="anonymous"
         >
           <source src="/audio/felicidades-v5.m4a" type="audio/mp4" />
@@ -2959,7 +3048,7 @@ export default function LiveDrawDemoPage() {
                   <span className="tvSponsorPillTag">⚡ PATROCINADOR OFICIAL</span>
                   <div className="tvSponsorTimerPill">
                     <span className="tvLiveTimeDot" />
-                    <span className="tvSponsorSec">{formatWatchTime(spectatorDuration)}</span>
+                    <SpectatorWatchTimer durationRef={spectatorDurationRef} />
 
                     {/* MOVER POSICIÓN (ARRIBA / ABAJO) */}
                     <button
@@ -4476,36 +4565,8 @@ export default function LiveDrawDemoPage() {
                     </div>
                   </div>
 
-                  {/* BANNER DE FECHA OFICIAL Y CONTEO REGRESIVO */}
-                  <div className="officialDateCountdownBox">
-                    <span className="countdownHeaderTag">
-                      🔒 FECHA OFICIAL DE JUEGO (EL SORTEO SOLO SE EJECUTA AL CUMPLIRSE EL CONTEO)
-                    </span>
-                    <div style={{ fontSize: '12px', color: '#ffffff', fontWeight: 800, marginBottom: '6px' }}>
-                      📅 Domingo Oficial · 8:00 PM (Supervisión Coljuegos)
-                    </div>
-                    <div className="countdownDigitsRow">
-                      <div className="countdownUnit">
-                        <span>{String(officialCountdown.days).padStart(2, '0')}</span>
-                        <small>Días</small>
-                      </div>
-                      <span>:</span>
-                      <div className="countdownUnit">
-                        <span>{String(officialCountdown.hours).padStart(2, '0')}</span>
-                        <small>Horas</small>
-                      </div>
-                      <span>:</span>
-                      <div className="countdownUnit">
-                        <span>{String(officialCountdown.mins).padStart(2, '0')}</span>
-                        <small>Min</small>
-                      </div>
-                      <span>:</span>
-                      <div className="countdownUnit">
-                        <span style={{ color: '#f5b82e' }}>{String(officialCountdown.secs).padStart(2, '0')}</span>
-                        <small>Seg</small>
-                      </div>
-                    </div>
-                  </div>
+                  {/* BANNER DE FECHA OFICIAL Y CONTEO REGRESIVO (AISLADO PARA CERO RE-RENDERS GLOBALES) */}
+                  <OfficialDrawCountdown targetMs={OFFICIAL_DRAW_TARGET_DATE_MS} />
                 </div>
 
                 {/* MODALIDAD DE JUEGO */}

@@ -145,4 +145,22 @@ a,
     animation: none !important;
     will-change: auto !important;
   }
+
+  /* 5. Aceleración GPU dedicada para la sala de Balotera (/sorteo-en-vivo) en Android */
+  .liveDemoPage .globeGlassThicknessRim,
+  .liveDemoPage .studioAmbientGlow,
+  .liveDemoPage .globeHaloRing,
+  .liveDemoPage .stageSpotlight {
+    filter: none !important;
+    animation: none !important;
+  }
+
+  .liveDemoPage .physicsCanvas {
+    transform: translateZ(0);
+    will-change: transform;
+  }
+
+  .liveDemoPage * {
+    text-shadow: none !important;
+  }
 }
