@@ -97,8 +97,17 @@ create table if not exists public.participations (
   total_amount integer not null,
   status text not null check (status in ('reserved', 'expired', 'sold', 'paid')),
   created_at timestamp with time zone default timezone('utc'::text, now()) not null,
-  expires_at timestamp with time zone not null
+  expires_at timestamp with time zone not null,
+  buyer_account_id text,
+  receipt_hash text,
+  wompi_transaction_id text,
+  approved_at timestamp with time zone
 );
+
+alter table public.participations add column if not exists buyer_account_id text;
+alter table public.participations add column if not exists receipt_hash text;
+alter table public.participations add column if not exists wompi_transaction_id text;
+alter table public.participations add column if not exists approved_at timestamp with time zone;
 
 create index if not exists idx_participations_draw on public.participations(draw_id);
 create index if not exists idx_participations_buyer on public.participations(buyer_email, status);

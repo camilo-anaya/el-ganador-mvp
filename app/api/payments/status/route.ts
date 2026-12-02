@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { query } from "../../../../lib/db";
+import { buildCanonicalTicketReceiptHash } from "../../../../lib/ticketHash";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,24 +14,47 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Referencia o ID inválido." }, { status: 400 });
   }
 
-  // 0. Si viene ID de transacción de Wompi, consultar directamente Wompi
+  // 0. Si viene ID de transacción de Wompi, consultar directamente la API oficial de Wompi
   if (txId) {
     try {
-      const wompiRes = await fetch(`https://production.wompi.co/v1/transactions/${txId}`, {
-        headers: { "Cache-Control": "no-cache" }
+      const pubKey = (process.env.NEXT_PUBLIC_WOMPI_PUB_KEY || process.env.NEXT_PUBLIC_WOMPI_PUBLIC_KEY || "").trim();
+      const wompiBase = pubKey.startsWith("pub_test_") ? "https://sandbox.wompi.co" : "https://production.wompi.co";
+      const wompiRes = await fetch(`${wompiBase}/v1/transactions/${encodeURIComponent(txId)}`, {
+        headers: { "Cache-Control": "no-cache" },
       });
       if (wompiRes.ok) {
         const wompiJson = await wompiRes.json();
         const tx = wompiJson?.data;
         if (tx) {
-          return NextResponse.json({
-            type: "wompi",
-            status: tx.status,
-            reference: tx.reference,
-            amountInCents: tx.amount_in_cents,
-            id: tx.id,
-            paymentMethod: tx.payment_method_type,
-          }, { headers: { "Cache-Control": "no-store, max-age=0" } });
+          const txStatus = String(tx.status || "").toUpperCase();
+          const txCurrency = String(tx.currency || "COP").toUpperCase();
+          const receipt =
+            txStatus === "APPROVED" && txCurrency === "COP"
+              ? buildCanonicalTicketReceiptHash({
+                  drawId: String(tx.reference || reference || "sorteo-oficial"),
+                  participationId: String(tx.reference || reference || tx.id),
+                  ticketNumbers: [String(tx.reference || tx.id)],
+                  amountInCents: Number(tx.amount_in_cents || 0),
+                  currency: txCurrency,
+                  transactionId: String(tx.id),
+                  approvedAtUtc: String(tx.finalized_at || tx.created_at || new Date().toISOString()),
+                }).receiptHash
+              : null;
+
+          return NextResponse.json(
+            {
+              type: "wompi",
+              verifiedByServer: true,
+              status: txStatus,
+              currency: txCurrency,
+              reference: tx.reference,
+              amountInCents: tx.amount_in_cents,
+              id: tx.id,
+              receiptHash: receipt,
+              paymentMethod: tx.payment_method_type,
+            },
+            { headers: { "Cache-Control": "no-store, max-age=0" } }
+          );
         }
       }
     } catch (e) {
@@ -76,9 +100,32 @@ export async function GET(request: Request) {
         const isExpired = part.status === "expired";
         const status = isApproved ? "APPROVED" : isExpired ? "DECLINED" : "PENDING";
 
+        let receiptHash: string | null = null;
+        if (isApproved) {
+          try {
+            const hashRes = await query<{ receipt_hash: string | null; wompi_transaction_id: string | null; approved_at: string | null }>(
+              `SELECT receipt_hash, wompi_transaction_id, approved_at FROM participations WHERE id = $1 LIMIT 1`,
+              [part.id]
+            );
+            receiptHash = hashRes.rows[0]?.receipt_hash || null;
+          } catch {}
+          if (!receiptHash) {
+            receiptHash = buildCanonicalTicketReceiptHash({
+              drawId: part.draw_id,
+              participationId: part.id,
+              ticketNumbers,
+              amountInCents: Math.round(Number(part.total_amount) * 100),
+              currency: "COP",
+              transactionId: part.id,
+              approvedAtUtc: "verified-server",
+            }).receiptHash;
+          }
+        }
+
         return NextResponse.json(
           {
             type: "ticket",
+            verifiedByServer: true,
             status,
             participationId: part.id,
             drawId: part.draw_id,
@@ -87,6 +134,7 @@ export async function GET(request: Request) {
             buyerEmail: part.buyer_email,
             ticketNumbers,
             totalAmount: part.total_amount,
+            receiptHash,
           },
           { headers: { "Cache-Control": "no-store, max-age=0" } }
         );

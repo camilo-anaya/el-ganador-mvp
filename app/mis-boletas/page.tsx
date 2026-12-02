@@ -78,55 +78,98 @@ export default function MisBoletasClientePage() {
     // Filtrar boletas de prueba temporales residuales
     localTickets = localTickets.filter((t) => !t.id.startsWith('TKT-PILOT'));
 
-    let hasUpdated = false;
+    setTicketsList(localTickets);
 
-    // Detección automática al volver de Wompi con parámetros de redirección
-    if (typeof window !== 'undefined') {
+    // Verificación estricta en servidor al volver de Wompi (nunca confiar solo en ?status=aprobado ni generar hashes en cliente)
+    let cancelledVerify = false;
+    const verifyPendingPaymentWithServer = async () => {
+      if (typeof window === 'undefined') return;
       const params = new URLSearchParams(window.location.search);
-      const wompiTxId = params.get('id');
-      const refParam = params.get('ref');
-      const statusParam = (params.get('status') || '').toLowerCase();
-
-      const isApprovedParam = statusParam === 'aprobado' || statusParam === 'approved';
-
-      if (isApprovedParam || wompiTxId || refParam) {
-        if (refParam && !localTickets.some((t) => t.id === refParam || t.id.includes(refParam))) {
-          hasUpdated = true;
-          localTickets.unshift({
-            id: refParam,
-            raffleTitle: 'Sorteo Oficial El Ganador',
-            merchant: 'El Ganador Colombia (Oficial Verificado)',
-            numbers: ['01'],
-            drawDate: 'Próximo sorteo en vivo',
-            status: 'pagada',
-            hashSha256: Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join(''),
-            priceCop: '$ 35.000 COP',
-          });
+      const wompiTxId = (params.get('id') || '').trim();
+      const savedPendingRef = (() => {
+        try {
+          return localStorage.getItem('elganador_pending_wompi_ref') || '';
+        } catch {
+          return '';
         }
+      })();
+      const refParam = (params.get('ref') || params.get('reference') || savedPendingRef || '').trim();
+      if (!wompiTxId && !refParam) return;
 
-        localTickets = localTickets.map((t) => {
-          const matchRef = refParam && (t.id === refParam || t.id.includes(refParam));
-          if (matchRef || isApprovedParam) {
-            hasUpdated = true;
-            return {
-              ...t,
-              status: 'pagada' as const,
-              hashSha256:
-                t.hashSha256 && t.hashSha256.length >= 32
-                  ? t.hashSha256
-                  : Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join(''),
-            };
-          }
-          return t;
-        });
-      }
-    }
-
-    if (hasUpdated) {
       try {
-        localStorage.setItem('elganador_my_tickets', JSON.stringify(localTickets));
+        if (refParam) localStorage.setItem('elganador_pending_wompi_ref', refParam);
       } catch {}
-    }
+
+      const qs = new URLSearchParams();
+      if (refParam) qs.set('reference', refParam);
+      if (wompiTxId) qs.set('id', wompiTxId);
+
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        if (cancelledVerify) return;
+        try {
+          const res = await fetch(`/api/payments/status?${qs.toString()}`, { cache: 'no-store' });
+          if (res.ok) {
+            const info = await res.json();
+            const serverStatus = String(info?.status || '').toUpperCase();
+            if (info?.verifiedByServer && serverStatus === 'APPROVED') {
+              const verifiedRef = String(info.participationId || info.reference || refParam || wompiTxId);
+              const verifiedHash = String(info.receiptHash || '');
+              const verifiedNumbers = Array.isArray(info.ticketNumbers)
+                ? info.ticketNumbers.map((n: unknown) => String(n))
+                : ['01'];
+              const verifiedPrice =
+                typeof info.totalAmount === 'number' && info.totalAmount > 0
+                  ? `$ ${Number(info.totalAmount).toLocaleString('es-CO')} COP`
+                  : typeof info.amountInCents === 'number' && info.amountInCents > 0
+                  ? `$ ${Math.round(info.amountInCents / 100).toLocaleString('es-CO')} COP`
+                  : '$ 35.000 COP';
+
+              setTicketsList((prev) => {
+                let matched = false;
+                const updated = prev.map((t) => {
+                  if (t.id === verifiedRef || (refParam && (t.id === refParam || t.id.includes(refParam)))) {
+                    matched = true;
+                    return {
+                      ...t,
+                      status: 'pagada' as const,
+                      hashSha256: verifiedHash || t.hashSha256,
+                    };
+                  }
+                  return t;
+                });
+                if (!matched) {
+                  updated.unshift({
+                    id: verifiedRef,
+                    raffleTitle: String(info.drawTitle || 'Sorteo Oficial El Ganador'),
+                    merchant: 'El Ganador Colombia (Verificado Wompi)',
+                    numbers: verifiedNumbers,
+                    drawDate: 'Próximo sorteo en vivo',
+                    status: 'pagada',
+                    hashSha256: verifiedHash,
+                    priceCop: verifiedPrice,
+                  });
+                }
+                try {
+                  localStorage.setItem('elganador_my_tickets', JSON.stringify(updated));
+                  localStorage.removeItem('elganador_pending_wompi_ref');
+                } catch {}
+                return updated;
+              });
+              return;
+            }
+            if (serverStatus === 'DECLINED' || serverStatus === 'ERROR' || serverStatus === 'VOIDED') {
+              try {
+                localStorage.removeItem('elganador_pending_wompi_ref');
+              } catch {}
+              return;
+            }
+          }
+        } catch {}
+        await new Promise((r) => setTimeout(r, 3000));
+      }
+    };
+
+    void verifyPendingPaymentWithServer();
 
     async function loadSupabaseTickets() {
       try {
@@ -156,6 +199,9 @@ export default function MisBoletasClientePage() {
     }
 
     loadSupabaseTickets();
+    return () => {
+      cancelledVerify = true;
+    };
   }, []);
 
   const handleCopyHash = (hash: string, id: string) => {

@@ -3,6 +3,7 @@ import { query, withTransaction } from "../../../../../lib/db";
 import { advancePlanExpiry, getPlan, plans } from "../../../../../lib/plans";
 import { verifyWompiEvent } from "../../../../../lib/wompi";
 import { sendTicketReceiptEmail } from "../../../../../lib/email";
+import { buildCanonicalTicketReceiptHash } from "../../../../../lib/ticketHash";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -117,19 +118,51 @@ export async function POST(request: Request) {
           }
 
           const alreadySold = part.status === "sold";
-          // Marcar participación como vendida/pagada
-          await tx.query(
-            `UPDATE participations SET status = 'sold' WHERE id = $1`,
-            [part.id]
-          );
+          let parsedNums: string[] = [];
+          try {
+            const arr = JSON.parse(part.ticket_numbers || "[]");
+            if (Array.isArray(arr)) parsedNums = arr.map((x) => String(x));
+          } catch {
+            parsedNums = String(part.ticket_numbers || "")
+              .split(/[,\s]+/)
+              .filter(Boolean);
+          }
 
-          // Confirmar boletas oficiales
-          await tx.query(
-            `UPDATE tickets SET status = 'sold', hold_until = NULL WHERE participation_id = $1`,
-            [part.id]
-          );
+          // Hash SHA-256 canónico generado estrictamente en servidor (reproducible y auditable)
+          const { canonicalPayload, receiptHash } = buildCanonicalTicketReceiptHash({
+            drawId: part.draw_id,
+            participationId: part.id,
+            ticketNumbers: parsedNums,
+            amountInCents,
+            currency: currencyUpper,
+            transactionId,
+            approvedAtUtc: now,
+          });
 
-          // Registrar evento de pago
+          // Marcar participación como vendida/pagada (idempotente) y guardar hash SHA-256 canónico
+          if (!alreadySold) {
+            try {
+              await tx.query(
+                `UPDATE participations
+                 SET status = 'sold', receipt_hash = $2, wompi_transaction_id = $3, approved_at = $4
+                 WHERE id = $1 AND status <> 'sold'`,
+                [part.id, receiptHash, transactionId, now]
+              );
+            } catch {
+              await tx.query(
+                `UPDATE participations SET status = 'sold' WHERE id = $1 AND status <> 'sold'`,
+                [part.id]
+              );
+            }
+
+            // Confirmar boletas oficiales (idempotente)
+            await tx.query(
+              `UPDATE tickets SET status = 'sold', hold_until = NULL WHERE participation_id = $1 AND status <> 'sold'`,
+              [part.id]
+            );
+          }
+
+          // Registrar evento de pago idempotente (ON CONFLICT DO NOTHING) con hash SHA-256 y payload canónico
           const eventId = `wompi_tik:${transactionId}:${status}`;
           try {
             await tx.query(
@@ -139,7 +172,7 @@ export async function POST(request: Request) {
                 eventId,
                 part.buyer_email || "cliente",
                 `wompi.ticket.approved`,
-                `Compra aprobada de boletas en sorteo ${part.draw_id} · ref: ${reference}`,
+                `Compra aprobada en ${part.draw_id} · ref: ${reference} · sha256: ${receiptHash} · canonical: ${canonicalPayload}`,
                 amountInCents,
                 now,
               ]
@@ -147,15 +180,6 @@ export async function POST(request: Request) {
           } catch {}
 
           if (!alreadySold && part.buyer_email) {
-            let parsedNums: string[] = [];
-            try {
-              const arr = JSON.parse(part.ticket_numbers || "[]");
-              if (Array.isArray(arr)) parsedNums = arr.map((x) => String(x));
-            } catch {
-              parsedNums = String(part.ticket_numbers || "")
-                .split(/[,\s]+/)
-                .filter(Boolean);
-            }
             approvedEmailPayload = {
               to: part.buyer_email,
               buyerName: part.buyer_name || "Participante",
