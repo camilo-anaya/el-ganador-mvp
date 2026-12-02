@@ -157,8 +157,23 @@ export async function POST(request: Request) {
       }
     })();
 
-    // Si es simulación inmediata o no hay llaves completas de Wompi de producción/test
+    const isProdRuntime = process.env.NODE_ENV === "production" && process.env.ALLOW_SIMULATED_TICKETS !== "true";
+    if (simulate && isProdRuntime) {
+      return NextResponse.json(
+        { error: "Los pagos simulados están deshabilitados en producción. Completa el pago real en Wompi." },
+        { status: 403 }
+      );
+    }
+
+    // Si es simulación local (solo desarrollo) o no hay checkoutUrl en producción
     if (simulate || !checkoutUrl) {
+      if (isProdRuntime) {
+        return NextResponse.json(
+          { error: "La pasarela Wompi no devolvió un enlace de pago válido. Verifica las llaves en el servidor." },
+          { status: 503 }
+        );
+      }
+
       try {
         await withTransaction(async (tx: any) => {
           await tx.query(
@@ -173,7 +188,7 @@ export async function POST(request: Request) {
         mode: isWompiConfigured ? "wompi_simulated" : "wompi_instant",
         isWompiConfigured,
         paymentMethod,
-        message: "¡Pago aprobado con éxito mediante Wompi Bancolombia! Tus boletas quedaron emitidas oficialmente.",
+        message: "¡Pago de prueba aprobado localmente!",
         participation: {
           id: part.id,
           drawId: part.draw_id,

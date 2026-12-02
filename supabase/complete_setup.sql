@@ -294,6 +294,59 @@ insert into storage.buckets (id, name, public)
 values ('product-images', 'product-images', true), ('stories', 'stories', true)
 on conflict (id) do update set public = true;
 
+-- 17. BLINDAJE DE SEGURIDAD RLS (ROW LEVEL SECURITY) EN TODAS LAS TABLAS
+-- Impide que clientes con la llave pública anon lean o modifiquen boletas, pagos,
+-- sesiones, cuentas o auditoría directamente por REST. Todo acceso pasa por las APIs
+-- server-side de Next.js (DATABASE_URL / service_role).
+alter table public.draws enable row level security;
+alter table public.business_accounts enable row level security;
+alter table public.business_sessions enable row level security;
+alter table public.participations enable row level security;
+alter table public.tickets enable row level security;
+alter table public.plan_payments enable row level security;
+alter table public.payment_events enable row level security;
+alter table public.public_certificates enable row level security;
+alter table public.business_stories enable row level security;
+alter table public.business_news enable row level security;
+alter table public.public_stories enable row level security;
+alter table public.prize_chat_messages enable row level security;
+alter table public.operator_draw_reviews enable row level security;
+alter table public.operator_merchant_reviews enable row level security;
+alter table public.operator_audit_log enable row level security;
+alter table public.email_logs enable row level security;
+alter table public.password_reset_tokens enable row level security;
+
+revoke all on table
+  public.business_accounts,
+  public.business_sessions,
+  public.participations,
+  public.tickets,
+  public.plan_payments,
+  public.payment_events,
+  public.prize_chat_messages,
+  public.operator_draw_reviews,
+  public.operator_merchant_reviews,
+  public.operator_audit_log,
+  public.email_logs,
+  public.password_reset_tokens
+from anon, authenticated;
+
+-- Lectura pública estrictamente limitada a catálogos/certificados públicos (solo SELECT)
+drop policy if exists "public_read_published_draws" on public.draws;
+create policy "public_read_published_draws"
+  on public.draws for select to anon, authenticated
+  using (published = 1);
+
+drop policy if exists "public_read_certificates" on public.public_certificates;
+create policy "public_read_certificates"
+  on public.public_certificates for select to anon, authenticated
+  using (true);
+
+drop policy if exists "public_read_stories" on public.public_stories;
+create policy "public_read_stories"
+  on public.public_stories for select to anon, authenticated
+  using (true);
+
 -- ============================================================================
 -- FIN DEL ESQUEMA MAESTRO
 -- ============================================================================

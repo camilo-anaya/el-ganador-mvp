@@ -90,6 +90,32 @@ export async function POST(request: Request) {
         }
 
         if (status === "APPROVED") {
+          const expectedAmountInCents = Math.round(Number(part.total_amount) * 100);
+          const currencyUpper = currency.toUpperCase();
+          if (currencyUpper !== "COP" || amountInCents !== expectedAmountInCents) {
+            console.error("Wompi ticket webhook: discrepancia de monto o moneda", {
+              reference,
+              expectedAmountInCents,
+              amountInCents,
+              currency: currencyUpper,
+            });
+            try {
+              await tx.query(
+                `INSERT INTO payment_events (id, account_id, event_type, description, amount, created_at)
+                 VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT(id) DO NOTHING`,
+                [
+                  `wompi_mismatch:${transactionId}`,
+                  part.buyer_email || "cliente",
+                  "wompi.ticket.amount_mismatch",
+                  `Rechazado por monto/moneda inválido en ${part.draw_id}: recibido ${amountInCents} ${currencyUpper}, esperado ${expectedAmountInCents} COP`,
+                  amountInCents,
+                  now,
+                ]
+              );
+            } catch {}
+            return;
+          }
+
           const alreadySold = part.status === "sold";
           // Marcar participación como vendida/pagada
           await tx.query(

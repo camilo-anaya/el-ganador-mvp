@@ -16,9 +16,9 @@ export function NativeAppBridge() {
     if (typeof window === "undefined") return;
     if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() === "web") return;
 
-    // 1. Configurar barra de estado transparente sobre el WebView
+    // 1. Mantener barra de estado sincronizada sin invadir el contenido (igual a capacitor.config.ts)
     try {
-      StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
+      StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
       StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
     } catch {}
 
@@ -52,6 +52,21 @@ export function NativeAppBridge() {
       });
     } catch {}
 
+    // 3b. Manejo de Deep Links nativos al regresar de Wompi / PSE / Nequi / OAuth
+    let urlOpenSub: any = null;
+    try {
+      urlOpenSub = CapApp.addListener("appUrlOpen", ({ url }) => {
+        if (!url) return;
+        try {
+          const parsed = new URL(url);
+          const target = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+          if (target.startsWith("/")) {
+            router.push(target);
+          }
+        } catch {}
+      });
+    } catch {}
+
     // 4. Al tocar una notificación local, abrir la ruta indicada (ej. /mis-boletas)
     let notifTapSub: any = null;
     (async () => {
@@ -71,6 +86,7 @@ export function NativeAppBridge() {
       showSub?.then((h: any) => h.remove()).catch(() => {});
       hideSub?.then((h: any) => h.remove()).catch(() => {});
       backSub?.then((h: any) => h.remove()).catch(() => {});
+      urlOpenSub?.then((h: any) => h.remove()).catch(() => {});
       notifTapSub?.remove?.();
     };
   }, [pathname, router]);

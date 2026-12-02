@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   const participationId = randomUUID();
 
   try {
-    const selectedNumbers = numbers as number[];
+    const selectedNumbers = [...(numbers as number[])].sort((a, b) => a - b);
     let buyerAccountId = account?.id ?? null;
     let finalBuyerName = account?.display_name || buyerName;
     let finalBuyerEmail = account?.email || buyerEmail;
@@ -63,6 +63,27 @@ export async function POST(request: Request) {
 
     const reservation = await withTransaction(async (tx) => {
       await releaseExpiredReservations(createdAt, tx);
+
+      // Verificar dentro de la transacción que el operador no haya cerrado ventas ni ejecutado el sorteo
+      try {
+        const lockRes = await tx.query<{ sales_closed: number; review_status: string }>(
+          "SELECT sales_closed, review_status FROM operator_draw_reviews WHERE draw_id = $1 LIMIT 1",
+          [drawId]
+        );
+        const lock = lockRes.rows[0];
+        if (
+          lock &&
+          (Number(lock.sales_closed) === 1 ||
+            lock.review_status === "sales_closed" ||
+            lock.review_status === "drawn" ||
+            lock.review_status === "rejected")
+        ) {
+          throw new ReservationError("sales-closed");
+        }
+      } catch (e) {
+        if (e instanceof ReservationError) throw e;
+      }
+
       const drawResult = await tx.query("SELECT unit_price, total_tickets FROM draws WHERE id = $1 AND published = 1", [drawId]);
       const draw = drawResult.rows[0] as { unit_price: number; total_tickets: number } | undefined;
       if (!draw) throw new ReservationError("not-found");
@@ -75,6 +96,7 @@ export async function POST(request: Request) {
       [participationId, drawId, finalBuyerName, finalBuyerEmail,
         selectedNumbers.length, JSON.stringify(selectedNumbers), totalAmount, createdAt, expiresAt, buyerAccountId]);
 
+      // Bloqueo atómico en orden ascendente (previene deadlocks y venta duplicada bajo concurrencia)
       for (const number of selectedNumbers) {
         const reserved = await tx.query(`UPDATE tickets SET status = 'reserved', participation_id = $1, hold_until = $2
           WHERE draw_id = $3 AND number = $4 AND status = 'available' RETURNING number`, [participationId, expiresAt, drawId, number]);
@@ -95,6 +117,7 @@ export async function POST(request: Request) {
     }, { status: 201 });
   } catch (error) {
     if (error instanceof ReservationError && error.code === "not-found") return NextResponse.json({ error: "No encontramos ese sorteo." }, { status: 404 });
+    if (error instanceof ReservationError && error.code === "sales-closed") return NextResponse.json({ error: "Las ventas de este sorteo ya fueron cerradas oficialmente." }, { status: 409 });
     if (error instanceof ReservationError && error.code === "invalid-number") return NextResponse.json({ error: "Uno de los números no pertenece a este sorteo." }, { status: 400 });
     if (error instanceof ReservationError && error.code === "unavailable") return NextResponse.json({ error: `El número ${String(error.number).padStart(4, "0")} ya no está disponible. Elige otro.` }, { status: 409 });
     console.error("Could not create raffle reservation", error);
@@ -103,5 +126,5 @@ export async function POST(request: Request) {
 }
 
 class ReservationError extends Error {
-  constructor(readonly code: "not-found" | "invalid-number" | "unavailable", readonly number?: number) { super(code); }
+  constructor(readonly code: "not-found" | "sales-closed" | "invalid-number" | "unavailable", readonly number?: number) { super(code); }
 }
