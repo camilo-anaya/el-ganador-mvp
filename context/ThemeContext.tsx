@@ -15,7 +15,7 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType>({
   theme: 'light',
-  themePreference: 'light',
+  themePreference: 'system',
   setThemePreference: () => {},
   toggleTheme: () => {},
   isMobile: false,
@@ -23,7 +23,7 @@ const ThemeContext = createContext<ThemeContextType>({
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<ThemeMode>('light');
-  const [themePreference, setThemePreferenceState] = useState<ThemePreference>('light');
+  const [themePreference, setThemePreferenceState] = useState<ThemePreference>('system');
   const [isMobile, setIsMobile] = useState<boolean>(false);
 
   // Helper para aplicar el tema de forma integral y atómica
@@ -50,9 +50,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       body.classList.add('light');
     }
 
-    // Actualiza dinámicamente la etiqueta <meta name="theme-color"> en el navegador móvil
+    // Actualiza dinámicamente la etiqueta <meta name="theme-color"> en Android / iOS
     const metaThemeColors = document.querySelectorAll('meta[name="theme-color"]');
     metaThemeColors.forEach((meta) => {
+      meta.removeAttribute('media');
       meta.setAttribute('content', mode === 'dark' ? '#000000' : '#ffffff');
     });
 
@@ -97,58 +98,73 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
       const ua = navigator.userAgent || '';
       const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
-      const isNarrowTouch = window.matchMedia('(max-width: 1024px)').matches && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+      const isNarrowTouch =
+        window.matchMedia('(max-width: 1024px)').matches &&
+        ('ontouchstart' in window || navigator.maxTouchPoints > 0);
       return isMobileUA || isNarrowTouch;
     };
 
-    const mobile = checkIsMobile();
-    setIsMobile(mobile);
+    setIsMobile(checkIsMobile());
 
-    // 2. Cargar preferencia guardada (predeterminado modo claro / fondo blanco)
-    let savedPref: ThemePreference = 'light';
-    try {
-      const stored = localStorage.getItem('elganador_theme_preference') as ThemePreference | null;
-      if (stored === 'light' || stored === 'dark' || stored === 'system') {
-        savedPref = stored;
-      }
-    } catch {}
-    setThemePreferenceState(savedPref);
+    // 2. Cargar preferencia guardada (predeterminado: 'system' → lee el tema nativo del teléfono)
+    const readSavedPref = (): ThemePreference => {
+      try {
+        const stored = localStorage.getItem('elganador_theme_preference') as ThemePreference | null;
+        if (stored === 'light' || stored === 'dark' || stored === 'system') {
+          return stored;
+        }
+      } catch {}
+      return 'system';
+    };
 
-    // 3. Listener nativo del esquema de colores del sistema móvil (prefers-color-scheme)
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
     const resolveAndApply = (pref: ThemePreference, systemIsDark: boolean) => {
-      let resolvedMode: ThemeMode;
-      if (pref === 'light') {
-        resolvedMode = 'light';
-      } else if (pref === 'dark') {
-        resolvedMode = 'dark';
-      } else {
-        // En modo "system": se adapta 100% nativo a los ajustes del celular / dispositivo
-        resolvedMode = systemIsDark ? 'dark' : 'light';
-      }
-
+      const resolvedMode: ThemeMode =
+        pref === 'light' ? 'light' : pref === 'dark' ? 'dark' : systemIsDark ? 'dark' : 'light';
+      setThemePreferenceState(pref);
       setTheme(resolvedMode);
       applyThemeToDOM(resolvedMode);
     };
 
-    // Ejecución inicial inmediata
-    resolveAndApply(savedPref, mediaQuery.matches);
+    // Ejecución inicial inmediata leyendo el tema nativo del teléfono
+    resolveAndApply(readSavedPref(), mediaQuery.matches);
 
-    // Detección en tiempo real si el usuario cambia el tema en los ajustes de su celular
-    const listener = (e: MediaQueryListEvent) => {
-      try {
-        const currentPref = (localStorage.getItem('elganador_theme_preference') as ThemePreference | null) || 'system';
-        if (currentPref === 'system') {
-          resolveAndApply('system', e.matches);
-        }
-      } catch {
+    // Detección en tiempo real cuando el usuario cambia el tema en Android / iOS / PC
+    const onMediaChange = (e: MediaQueryListEvent) => {
+      const currentPref = readSavedPref();
+      if (currentPref === 'system') {
         resolveAndApply('system', e.matches);
       }
     };
 
-    mediaQuery.addEventListener('change', listener);
-    return () => mediaQuery.removeEventListener('change', listener);
+    // Resincronizar también al volver de los Ajustes del celular
+    const onVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        const currentPref = readSavedPref();
+        if (currentPref === 'system') {
+          resolveAndApply('system', window.matchMedia('(prefers-color-scheme: dark)').matches);
+        }
+      }
+    };
+
+    if (typeof mediaQuery.addEventListener === 'function') {
+      mediaQuery.addEventListener('change', onMediaChange);
+    } else if (typeof mediaQuery.addListener === 'function') {
+      mediaQuery.addListener(onMediaChange);
+    }
+    document.addEventListener('visibilitychange', onVisibilityOrFocus);
+    window.addEventListener('focus', onVisibilityOrFocus);
+
+    return () => {
+      if (typeof mediaQuery.removeEventListener === 'function') {
+        mediaQuery.removeEventListener('change', onMediaChange);
+      } else if (typeof mediaQuery.removeListener === 'function') {
+        mediaQuery.removeListener(onMediaChange);
+      }
+      document.removeEventListener('visibilitychange', onVisibilityOrFocus);
+      window.removeEventListener('focus', onVisibilityOrFocus);
+    };
   }, []);
 
   const setThemePreference = (pref: ThemePreference) => {
@@ -160,10 +176,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const mediaQuery = typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
     const systemIsDark = mediaQuery ? mediaQuery.matches : false;
 
-    let targetMode: ThemeMode;
-    if (pref === 'light') targetMode = 'light';
-    else if (pref === 'dark') targetMode = 'dark';
-    else targetMode = systemIsDark ? 'dark' : 'light';
+    const targetMode: ThemeMode =
+      pref === 'light' ? 'light' : pref === 'dark' ? 'dark' : systemIsDark ? 'dark' : 'light';
 
     setTheme(targetMode);
     applyThemeToDOM(targetMode);

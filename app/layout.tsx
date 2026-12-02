@@ -100,16 +100,16 @@ export default function RootLayout({
             `,
           }}
         />
-        {/* Script anti-parpadeo inmediato para Modo Claro y Modo Oscuro */}
+        {/* Script anti-parpadeo inmediato sincronizado con el tema nativo del dispositivo */}
         <script
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
                 try {
-                  var p = localStorage.getItem('elganador_theme_preference') || 'light';
+                  var p = localStorage.getItem('elganador_theme_preference') || 'system';
                   var m = p;
-                  if (p === 'system') {
-                    m = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                  if (p !== 'light' && p !== 'dark') {
+                    m = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
                   }
                   document.documentElement.setAttribute('data-theme', m);
                   document.documentElement.style.colorScheme = m;
