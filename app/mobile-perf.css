@@ -156,7 +156,7 @@ a,
     text-shadow: none !important;
   }
 
-  /* Ocultar capas puramente decorativas de alto costo GPU (halos borrosos y decenas de chispas/estrellas SVG infinitas) */
+  /* Ocultar capas puramente decorativas de alto costo GPU (halos borrosos, conos 640x920px y decenas de chispas/estrellas SVG infinitas) */
   .liveDemoPage .stageSpotlightGlow,
   .liveDemoPage .machineHalo,
   .liveDemoPage .baloteraSparkleHalo,
@@ -164,7 +164,10 @@ a,
   .liveDemoPage .wheelSparkleHalo,
   .liveDemoPage .wheelBezelGlints,
   .liveDemoPage .studioTopLightBeam,
-  .liveDemoPage .studioBottomLightBeam {
+  .liveDemoPage .studioBottomLightBeam,
+  .liveDemoPage .spotBeamCone,
+  .liveDemoPage .studioCornerSpot,
+  .liveDemoPage .stageSpotlightsLayer {
     display: none !important;
   }
 

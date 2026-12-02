@@ -407,6 +407,7 @@ export default function LiveDrawDemoPage() {
   const [ticketViewMode, setTicketViewMode] = useState<"public" | "private">("public");
   const [ticketActiveSection, setTicketActiveSection] = useState<"client" | "business">("business");
   const [stageSecondsLeft, setStageSecondsLeft] = useState<number>(0);
+  const stageSecondsElRef = useRef<HTMLSpanElement | null>(null);
   const [countdownNumber, setCountdownNumber] = useState<number | string | null>(null);
   const [audioStatus, setAudioStatus] = useState<AudioStatusSnapshot>({ state: "idle", message: "" });
   const [wheelSpinDurationSec, setWheelSpinDurationSec] = useState<number>(40);
@@ -1373,6 +1374,31 @@ export default function LiveDrawDemoPage() {
       }
     }
 
+    // Pre-renderizar cada balota CON SU NÚMERO en sprite offscreen individual.
+    // Elimina ctx.fillText() + ctx.save/rotate/restore en cada frame (10x más rápido en Android Skia).
+    const ballFont = `900 ${renderCount <= 100 ? "11.5px" : "9.5px"} 'JetBrains Mono', -apple-system, Arial, sans-serif`;
+    const halfSprite = spriteNominal / 2;
+
+    const createNumberedBallSprite = (numLabel: string): HTMLCanvasElement | null => {
+      if (!spriteCanvas || typeof document === "undefined") return null;
+      const c = document.createElement("canvas");
+      c.width = spriteCanvas.width;
+      c.height = spriteCanvas.height;
+      const bCtx = c.getContext("2d");
+      if (!bCtx) return null;
+      bCtx.drawImage(spriteCanvas, 0, 0);
+      bCtx.scale(spriteDpr, spriteDpr);
+      bCtx.fillStyle = "#09090b";
+      bCtx.font = ballFont;
+      bCtx.textAlign = "center";
+      bCtx.textBaseline = "middle";
+      bCtx.fillText(numLabel, halfSprite, halfSprite + 0.5);
+      if (hasAmbiguityRisk(numLabel)) {
+        bCtx.fillRect(halfSprite - 5, halfSprite + ballRadius * 0.34, 10, 1.3);
+      }
+      return c;
+    };
+
     // Distribución natural y armónica en el fondo de la esfera para inicio inmediato
     const balls = Array.from({ length: renderCount }, (_, i) => {
       const num = eligibleNumbers[i];
@@ -1391,20 +1417,21 @@ export default function LiveDrawDemoPage() {
         num,
         angle: (Math.random() - 0.5) * 0.3,
         vRot: (Math.random() - 0.5) * 0.02,
+        sprite: createNumberedBallSprite(num),
       };
     });
 
     let running = true;
     let idleSettleFrames = 0;
     let wakeCheckTimer: number | null = null;
-    const ballFont = `900 ${renderCount <= 100 ? "11.5px" : "9.5px"} 'JetBrains Mono', -apple-system, Arial, sans-serif`;
+    let lastFrameTs = typeof performance !== "undefined" ? performance.now() : Date.now();
 
     function scheduleNextFrame() {
       if (!running) return;
       animFrameRef.current = requestAnimationFrame(render);
     }
 
-    function render() {
+    function render(nowTs?: number) {
       if (!running || !ctx) return;
 
       // Pausar renderizado si la pestaña no está visible
@@ -1412,6 +1439,11 @@ export default function LiveDrawDemoPage() {
         wakeCheckTimer = window.setTimeout(scheduleNextFrame, 350);
         return;
       }
+
+      const now = typeof nowTs === "number" ? nowTs : (typeof performance !== "undefined" ? performance.now() : Date.now());
+      // Paso físico independiente de FPS (dt): evita "cámara lenta" si un Android baja de 60Hz
+      const dt = Math.min(2.2, Math.max(0.5, (now - lastFrameTs) / 16.667));
+      lastFrameTs = now;
 
       const currentStage = stageRef.current;
       const isCountdown = currentStage === "countdown";
@@ -1428,9 +1460,6 @@ export default function LiveDrawDemoPage() {
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, size, size);
-      ctx.font = ballFont;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
 
       // Actualizar física de cada balota
       for (let i = 0; i < balls.length; i += 1) {
@@ -1496,12 +1525,12 @@ export default function LiveDrawDemoPage() {
         }
 
         // Límite seguro de velocidad para evitar saltos
-        b.vx = Math.max(-14, Math.min(14, b.vx));
-        b.vy = Math.max(-14, Math.min(14, b.vy));
+        b.vx = Math.max(-15, Math.min(15, b.vx));
+        b.vy = Math.max(-15, Math.min(15, b.vy));
 
-        b.x += b.vx;
-        b.y += b.vy;
-        b.angle += b.vRot;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.angle += b.vRot * dt;
 
         // Rebote elástico contra las paredes esféricas
         const distFromCenter = Math.hypot(b.x - centerX, b.y - centerY);
@@ -1543,30 +1572,25 @@ export default function LiveDrawDemoPage() {
           }
         }
 
-        // Dibujar Balota 3D con textura pre-renderizada acelerada por GPU (60/120 FPS ultra fluidos)
-        ctx.save();
-        ctx.translate(b.x, b.y);
-        ctx.rotate(b.angle);
-
-        if (spriteCanvas) {
-          ctx.drawImage(spriteCanvas, -spriteNominal / 2, -spriteNominal / 2, spriteNominal, spriteNominal);
+        // Blit GPU directo de sprite pre-numerado (sin ctx.fillText ni save/rotate en móvil)
+        if (b.sprite) {
+          if (isCompactMobile) {
+            ctx.drawImage(b.sprite, (b.x - halfSprite) | 0, (b.y - halfSprite) | 0, spriteNominal, spriteNominal);
+          } else {
+            ctx.save();
+            ctx.translate(b.x, b.y);
+            ctx.rotate(b.angle);
+            ctx.drawImage(b.sprite, -halfSprite, -halfSprite, spriteNominal, spriteNominal);
+            ctx.restore();
+          }
+        } else if (spriteCanvas) {
+          ctx.drawImage(spriteCanvas, (b.x - halfSprite) | 0, (b.y - halfSprite) | 0, spriteNominal, spriteNominal);
         } else {
           ctx.beginPath();
-          ctx.arc(0, 0, ballRadius, 0, Math.PI * 2);
+          ctx.arc(b.x, b.y, ballRadius, 0, Math.PI * 2);
           ctx.fillStyle = "#fafaf8";
           ctx.fill();
         }
-
-        // Número de dos dígitos de alto contraste en negro carbón profundo
-        ctx.fillStyle = "#09090b";
-        ctx.fillText(b.num, 0, 0.5);
-
-        // Subrayado legal para balotas con riesgo de rotación (6 vs 9)
-        if (hasAmbiguityRisk(b.num)) {
-          ctx.fillRect(-5, ballRadius * 0.34, 10, 1.3);
-        }
-
-        ctx.restore();
       }
 
       // Reposo real (0 FPS en CPU/GPU): una vez asentadas las balotas en espera/revelado, no vuelve a dibujar hasta que arranque el sorteo
@@ -2407,7 +2431,9 @@ export default function LiveDrawDemoPage() {
         const sLeft = Math.max(1, Math.ceil(BALOTAS_TIMELINE.SUCTION_START - t));
         if (sLeft !== lastSecLeft) {
           lastSecLeft = sLeft;
-          setStageSecondsLeft(sLeft);
+          if (stageSecondsElRef.current) {
+            stageSecondsElRef.current.textContent = String(sLeft);
+          }
         }
       } else if (t < BALOTAS_TIMELINE.SLOWDOWN_START) {
         if (lastStage !== "suction") {
@@ -2417,7 +2443,9 @@ export default function LiveDrawDemoPage() {
         const sLeft = Math.max(1, Math.ceil(BALOTAS_TIMELINE.SLOWDOWN_START - t));
         if (sLeft !== lastSecLeft) {
           lastSecLeft = sLeft;
-          setStageSecondsLeft(sLeft);
+          if (stageSecondsElRef.current) {
+            stageSecondsElRef.current.textContent = String(sLeft);
+          }
         }
         // EN SUCCIÓN: La balota seleccionada sube y se aloja fija en la torreta en oro 24K (cero parpadeo aleatorio)
         if (resolvedResult && lastDisplayNum !== resolvedResult.selected) {
@@ -2432,7 +2460,9 @@ export default function LiveDrawDemoPage() {
         const sLeft = Math.max(1, Math.ceil(BALOTAS_TIMELINE.REVEAL_START - t));
         if (sLeft !== lastSecLeft) {
           lastSecLeft = sLeft;
-          setStageSecondsLeft(sLeft);
+          if (stageSecondsElRef.current) {
+            stageSecondsElRef.current.textContent = String(sLeft);
+          }
         }
         if (resolvedResult && lastDisplayNum !== resolvedResult.selected) {
           lastDisplayNum = resolvedResult.selected;
@@ -2451,7 +2481,7 @@ export default function LiveDrawDemoPage() {
           ticketDelaySec: REVEAL_TICKET_DELAY_SEC,
         });
       }
-    }, 16);
+    }, 100);
   }
 
   // RECUPERACIÓN INMUTABLE EN CASO DE RECARGA DE PÁGINA (F5 / Pull-to-refresh / corte de red)
@@ -3608,7 +3638,7 @@ export default function LiveDrawDemoPage() {
                         const bx = Math.round((225 + 221 * Math.cos(angle)) * 10) / 10;
                         const by = Math.round((225 + 221 * Math.sin(angle)) * 10) / 10;
                         return (
-                          <g key={i} filter="url(#boltShadow)">
+                          <g key={i}>
                             <circle cx={bx} cy={by} r="5" fill="url(#boltGrad)" stroke="#382404" strokeWidth="0.8" />
                             <circle cx={bx} cy={by} r="1.8" fill="#1b1203" />
                             <line x1={bx - 2.2} y1={by} x2={bx + 2.2} y2={by} stroke="rgba(255,255,255,0.4)" strokeWidth="0.5" />
@@ -3816,8 +3846,12 @@ export default function LiveDrawDemoPage() {
                         ? `⏱️ INICIANDO EXTRACCIÓN EN ${countdownNumber}...`
                         : "🎙️ ANUNCIO OFICIAL · EL CÍRCULO DORADO"
                     )}
-                    {stage === "mixing" && `🌀 FASE 1: AGITACIÓN Y MEZCLA (${stageSecondsLeft}s)...`}
-                    {stage === "suction" && `⚡ FASE 2: SUCCIÓN DE BALOTA GANADORA (${stageSecondsLeft}s)...`}
+                    {stage === "mixing" && (
+                      <>🌀 FASE 1: AGITACIÓN Y MEZCLA (<span ref={stageSecondsElRef}>{stageSecondsLeft}</span>s)...</>
+                    )}
+                    {stage === "suction" && (
+                      <>⚡ FASE 2: SUCCIÓN DE BALOTA GANADORA (<span ref={stageSecondsElRef}>{stageSecondsLeft}</span>s)...</>
+                    )}
                     {stage === "slowdown" && "🎯 FASE 3: COMPROBANDO NÚMERO GANADOR..."}
                     {stage === "reveal" && `★ ¡BALOTA GANADORA OFICIAL: ${winner}! ★`}
                   </span>
