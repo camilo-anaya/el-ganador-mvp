@@ -1,0 +1,128 @@
+/* ==========================================================================
+   EL GANADOR — PERFIL DE ALTO RENDIMIENTO MÓVIL (60 FPS ANDROID / iOS)
+   Elimina congelamientos táctiles, sobrecarga GPU (backdrop-filter) y jank
+   ========================================================================== */
+
+/* Respuesta táctil instantánea sin retardo de 300ms en botones y enlaces */
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+/* Optimización de pintado fuera de pantalla para listas largas de rifas */
+.compact-raffle-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+  contain: layout style;
+}
+
+.stories-section-white,
+.official-ad-showcase,
+.categories-bar-surface {
+  contain: layout style;
+}
+
+/* Reglas específicas para celulares y dispositivos táctiles (Android / iOS) */
+@media (max-width: 960px), (hover: none) and (pointer: coarse) {
+  /* 1. Desbloqueo limpio de scroll y táctil nativo (sin conflictos) */
+  html,
+  body {
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior-y: auto !important;
+    touch-action: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  .app-shell,
+  .app-scroll-canvas {
+    touch-action: pan-y !important;
+    overflow-x: clip !important;
+  }
+
+  /* 2. Eliminar backdrop-filter en elementos que scrollean o flotan (principal causa de lag GPU en Android) */
+  body *,
+  body *::before,
+  body *::after,
+  .compact-raffle-card,
+  [data-theme='dark'] .compact-raffle-card,
+  html[data-theme='dark'] .compact-raffle-card,
+  [data-theme='dark'] :is(#estacion-urgentes, #estacion-urgentes-2, #estacion-urgentes-3) .compact-raffle-card,
+  [data-theme='dark'] :is(#estacion-proximos, #estacion-proximos-2) .compact-raffle-card,
+  html[data-theme='dark'] :is(#estacion-urgentes, #estacion-urgentes-2, #estacion-urgentes-3) .compact-raffle-card,
+  html[data-theme='dark'] :is(#estacion-proximos, #estacion-proximos-2) .compact-raffle-card,
+  .native-bottom-tabbar,
+  [data-theme='dark'] .native-bottom-tabbar,
+  html[data-theme='dark'] .native-bottom-tabbar,
+  .floating-island-nav,
+  .app-topbar,
+  .luxuryGlassHeader,
+  .siteHeader,
+  .searchBox,
+  .promo-top-badge,
+  .mini-live-viewers-tag,
+  .liveRoomTag,
+  .adBadgeTag,
+  .adSubscriptionCounterBox,
+  .newsPhotoCountBadge,
+  .instaDrawIdBadge,
+  .igShoppableTag,
+  .productCard.darkBroadcastCard .productTag,
+  .liveRatingHud,
+  .modalBackdrop,
+  .portalModalBackdrop,
+  .publishModalOverlay,
+  .story-modal-backdrop,
+  .instagramStoryViewerModal,
+  .adModalBackdrop,
+  .premiumInfoBackdrop,
+  .premiumAuthBackdrop,
+  .winnerTicketModalOverlay,
+  .printableCertModalOverlay,
+  .winnerChatModalOverlay {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  /* Mantener contraste nítido en barra inferior tras quitar blur */
+  .native-bottom-tabbar {
+    background: #ffffff !important;
+  }
+
+  [data-theme='dark'] .native-bottom-tabbar,
+  html[data-theme='dark'] .native-bottom-tabbar {
+    background: #121212 !important;
+  }
+
+  /* 3. Alivianar sombras y filtros drop-shadow pesados durante el scroll */
+  .compact-raffle-card {
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important;
+    will-change: auto !important;
+  }
+
+  [data-theme='dark'] .compact-raffle-card,
+  html[data-theme='dark'] .compact-raffle-card {
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35) !important;
+  }
+
+  .official-ad-slide img,
+  .brandWordmark {
+    filter: none !important;
+  }
+
+  /* 4. Pausar animaciones infinitas decorativas para conservar 60 FPS y batería */
+  .premiumStageHalo,
+  .premiumHeroLogo,
+  .premiumTicket,
+  .premiumFloatCard,
+  .premiumSpark,
+  .adVisualArt,
+  .shimmerGold,
+  .shimmerRed,
+  .storyRingHot,
+  .storyProfilePulse {
+    animation: none !important;
+    will-change: auto !important;
+  }
+}

@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { NativeAppBridge } from "@/components/NativeAppBridge";
+import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { ThemeProvider } from "@/context/ThemeContext";
 import PwaInstallBanner from "@/app/components/PwaInstallBanner";
 import "./globals.css";
+import "./mobile-perf.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://el-ganador-mvp.vercel.app"),
@@ -44,12 +46,12 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/app-icon-192.png?v=6", sizes: "192x192", type: "image/png" },
-      { url: "/app-icon-512.png?v=6", sizes: "512x512", type: "image/png" },
+      { url: "/app-icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/app-icon-512.png", sizes: "512x512", type: "image/png" },
     ],
-    apple: "/apple-touch-icon.png?v=6",
+    apple: "/apple-touch-icon.png",
   },
-  manifest: "/manifest.webmanifest?v=6",
+  manifest: "/manifest.webmanifest",
 };
 
 export const viewport: Viewport = {
@@ -72,8 +74,6 @@ export default function RootLayout({
   return (
     <html lang="es" suppressHydrationWarning>
       <head>
-        {/* Script oficial de Wompi indispensable para widget checkout */}
-        <script src="https://checkout.wompi.co/widget.js" async />
         {/* Script anti-parpadeo inmediato para Modo Claro y Modo Oscuro */}
         <script
           dangerouslySetInnerHTML={{
@@ -101,6 +101,7 @@ export default function RootLayout({
         />
       </head>
       <body suppressHydrationWarning>
+        <ServiceWorkerRegister />
         <NativeAppBridge />
         <PwaInstallBanner />
         <ThemeProvider>{children}</ThemeProvider>

@@ -4,6 +4,7 @@ import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { loadWompiWidgetScript } from '@/lib/loadWompi';
 
 interface RaffleDetails {
   id: string;
@@ -177,6 +178,8 @@ function ComprarBoletaContent() {
       });
       localStorage.setItem('elganador_my_tickets', JSON.stringify(existing));
     } catch {}
+
+    await loadWompiWidgetScript();
 
     // Si window.WidgetCheckout está disponible
     if (typeof window !== 'undefined' && (window as unknown as { WidgetCheckout?: new (opts: Record<string, unknown>) => { open: (cb: (res: { transaction?: { status: string } }) => void) => void } }).WidgetCheckout) {

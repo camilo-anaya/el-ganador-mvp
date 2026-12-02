@@ -2,6 +2,7 @@
 'use client';
 
 import React from 'react';
+import { loadWompiWidgetScript } from '@/lib/loadWompi';
 
 interface WompiCheckoutProps {
   raffleId: string;
@@ -20,7 +21,7 @@ export default function WompiCheckout({
   userName = 'Carlos Martínez',
   userPhone = '3001234567'
 }: WompiCheckoutProps) {
-  const handleOpenWompi = () => {
+  const handleOpenWompi = async () => {
     const amountInCents = priceInPesos * 100;
     const reference = `TKT-${raffleId}-${ticketNumber}-${Date.now()}`;
     const configuredKey = process.env.NEXT_PUBLIC_WOMPI_PUBLIC_KEY || process.env.NEXT_PUBLIC_WOMPI_PUB_KEY || '';
@@ -33,7 +34,9 @@ export default function WompiCheckout({
     const redirectUrl = isLocal ? undefined : `${origin}/mis-boletas?status=aprobado&ref=${reference}`;
     const cleanPhone = userPhone.replace(/\D/g, '').slice(-10) || '3001234567';
 
-    // Si window.WidgetCheckout está disponible (cargado desde widget.js)
+    await loadWompiWidgetScript();
+
+    // Si window.WidgetCheckout está disponible (cargado bajo demanda desde widget.js)
     if (typeof window !== 'undefined' && (window as unknown as { WidgetCheckout?: new (options: Record<string, unknown>) => { open: (cb: (res: { transaction?: { id: string; status: string } }) => void) => void } }).WidgetCheckout) {
       const WidgetCheckout = (window as unknown as { WidgetCheckout: new (options: Record<string, unknown>) => { open: (cb: (res: { transaction?: { id: string; status: string } }) => void) => void } }).WidgetCheckout;
       

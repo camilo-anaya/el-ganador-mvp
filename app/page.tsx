@@ -1,21 +1,16 @@
 'use client';
 
-import MathematicalCertificateCard from '@/components/MathematicalCertificateCard';
-// src/app/page.tsx
-
-
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import DesktopScrollStrip from '@/components/DesktopScrollStrip';
 import DesktopSidebar from '@/components/DesktopSidebar';
 import BottomNav from '@/components/BottomNav';
-import PublicityBanner from '@/components/PublicityBanner';
-import RaffleCard from '@/components/RaffleCard';
+import SponsorCarousel, { type SponsorAdItem } from '@/components/SponsorCarousel';
 import { useRealtimeFeed } from '@/hooks/useRealtimeFeed';
 import { shareRaffleLink } from '@/lib/nativeActions';
 import { useTheme } from '@/context/ThemeContext';
-import StoryViewer from '@/components/StoryViewer';
-import StoryCreatorModal from '@/components/StoryCreatorModal';
+import { loadWompiWidgetScript } from '@/lib/loadWompi';
 import {
   loadCustomStories,
   saveCustomStory,
@@ -34,6 +29,9 @@ import {
   getNotificationPrefs,
 } from '@/lib/notifications';
 import { scheduleLiveDrawReminder } from '@/lib/nativeNotifications';
+
+const StoryViewer = dynamic(() => import('@/components/StoryViewer'), { ssr: false });
+const StoryCreatorModal = dynamic(() => import('@/components/StoryCreatorModal'), { ssr: false });
 
 type MerchantStory = StoredStory;
 
@@ -560,76 +558,7 @@ interface WonPrize {
   dismissed?: boolean;
 }
 
-const VIBRANT_AD_THEMES = [
-  {
-    bg: 'linear-gradient(135deg, #0a2540 0%, #0052cc 38%, #007AFF 72%, #0284c7 100%)', // Azul Zafiro Real & Eléctrico Vibrante · El Ganador Oficial
-    border: 'rgba(56, 189, 248, 0.85)',
-    shadow: '0 16px 42px rgba(0, 122, 255, 0.45)',
-    tagBg: 'rgba(0, 0, 0, 0.45)',
-    tagBorder: 'rgba(56, 189, 248, 0.85)',
-    btnBg: 'linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%)',
-    btnText: '#0052cc',
-    couponBg: 'rgba(0, 0, 0, 0.38)',
-    couponColor: '#ffffff',
-  },
-  {
-    bg: 'linear-gradient(135deg, #9a3412 0%, #ea580c 40%, #f59e0b 100%)', // Fuego Solar y Ámbar Alegre
-    border: 'rgba(245, 158, 11, 0.75)',
-    shadow: '0 12px 36px rgba(234, 88, 12, 0.45)',
-    tagBg: 'rgba(0, 0, 0, 0.35)',
-    tagBorder: '#fde68a',
-    btnBg: '#ffffff',
-    btnText: '#9a3412',
-    couponBg: 'rgba(255, 255, 255, 0.22)',
-    couponColor: '#ffffff',
-  },
-  {
-    bg: 'linear-gradient(135deg, #0369a1 0%, #0284c7 40%, #06b6d4 100%)', // Azul Caribeño y Cian Eléctrico
-    border: 'rgba(56, 189, 248, 0.75)',
-    shadow: '0 12px 36px rgba(2, 132, 199, 0.45)',
-    tagBg: 'rgba(0, 0, 0, 0.35)',
-    tagBorder: '#a5f3fc',
-    btnBg: '#ffffff',
-    btnText: '#075985',
-    couponBg: 'rgba(255, 255, 255, 0.22)',
-    couponColor: '#ffffff',
-  },
-  {
-    bg: 'linear-gradient(135deg, #9f1239 0%, #e11d48 40%, #fb7185 100%)', // Rubí Frambuesa y Coral Radiante
-    border: 'rgba(251, 113, 133, 0.75)',
-    shadow: '0 12px 36px rgba(225, 29, 72, 0.45)',
-    tagBg: 'rgba(0, 0, 0, 0.35)',
-    tagBorder: '#fecdd3',
-    btnBg: '#ffffff',
-    btnText: '#881337',
-    couponBg: 'rgba(255, 255, 255, 0.22)',
-    couponColor: '#ffffff',
-  },
-  {
-    bg: 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 40%, #8b5cf6 100%)', // Azul Índigo y Violeta Neón
-    border: 'rgba(139, 92, 246, 0.75)',
-    shadow: '0 12px 36px rgba(59, 130, 246, 0.45)',
-    tagBg: 'rgba(0, 0, 0, 0.35)',
-    tagBorder: '#c4b5fd',
-    btnBg: '#ffffff',
-    btnText: '#1e3a8a',
-    couponBg: 'rgba(255, 255, 255, 0.22)',
-    couponColor: '#ffffff',
-  },
-  {
-    bg: 'linear-gradient(135deg, #0a0a0c 0%, #007AFF 50%, #0056b3 100%)', // Azul Eléctrico Insignia
-    border: 'rgba(0, 122, 255, 0.75)',
-    shadow: '0 12px 36px rgba(0, 122, 255, 0.45)',
-    tagBg: 'rgba(0, 0, 0, 0.45)',
-    tagBorder: '#38bdf8',
-    btnBg: '#ffffff',
-    btnText: '#007AFF',
-    couponBg: 'rgba(255, 255, 255, 0.22)',
-    couponColor: '#ffffff',
-  },
-];
-
-const SPONSOR_CAROUSEL_ADS = [
+const SPONSOR_CAROUSEL_ADS: SponsorAdItem[] = [
   {
     id: 'ad-el-ganador-oficial',
     tag: '👑 PUBLICIDAD OFICIAL · EL GANADOR',
@@ -640,7 +569,7 @@ const SPONSOR_CAROUSEL_ADS = [
     coupon: 'Cupón: ELGANADOR',
     ctaText: 'Pautar o Participar Ahora →',
     ctaLink: '/publicidad',
-    image: '/banner-el-ganador-oficial.png',
+    image: '/banner-carousel-oficial.jpg',
     badge: '👑 Oficial El Ganador',
   },
   {
@@ -723,151 +652,16 @@ const getProgressStatusClass = (pct: number) => {
 
 export default function CompactWhiteMarketplacePage() {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [currentAdIndex, setCurrentAdIndex] = useState(0);
-  const [isAdPaused, setIsAdPaused] = useState(false);
   const [isBusinessSession, setIsBusinessSession] = useState(false);
 
   useEffect(() => {
     setIsBusinessSession(readSurface() === 'business');
   }, []);
 
-  // Publicidad autónoma de clientes con pago y suscripción mensual activa
-  const [customBannerAds, setCustomBannerAds] = useState<(typeof SPONSOR_CAROUSEL_ADS)[0][]>([]);
-
-  useEffect(() => {
-    const syncAutonomousBannerAds = async () => {
-      const now = Date.now();
-      let localPaid: (typeof SPONSOR_CAROUSEL_ADS)[0][] = [];
-      try {
-        const raw = localStorage.getItem('elganador_banner_ads_v1');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) {
-            localPaid = parsed.filter(
-              (ad: { paid?: boolean; active?: boolean; expiresAt?: string }) =>
-                ad &&
-                ad.paid === true &&
-                ad.active !== false &&
-                (!ad.expiresAt || new Date(ad.expiresAt).getTime() > now)
-            );
-            if (localPaid.length !== parsed.length) {
-              localStorage.setItem('elganador_banner_ads_v1', JSON.stringify(localPaid));
-            }
-          }
-        }
-      } catch {
-        localPaid = [];
-      }
-
-      // Sincroniza también desde el servidor (/api/banner-ads) para que todas las empresas activas roten globalmente
-      let serverPaid: (typeof SPONSOR_CAROUSEL_ADS)[0][] = [];
-      try {
-        const res = await fetch('/api/banner-ads', { cache: 'no-store' });
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data?.ads)) {
-            serverPaid = data.ads.filter(
-              (ad: { paid?: boolean; active?: boolean; expiresAt?: string }) =>
-                ad &&
-                ad.paid === true &&
-                ad.active !== false &&
-                (!ad.expiresAt || new Date(ad.expiresAt).getTime() > now)
-            );
-          }
-        }
-      } catch {}
-
-      const seen = new Set(serverPaid.map((a) => a.id));
-      const merged = [...serverPaid, ...localPaid.filter((a) => !seen.has(a.id))];
-      setCustomBannerAds(merged);
-    };
-
-    syncAutonomousBannerAds();
-    window.addEventListener('storage', syncAutonomousBannerAds);
-    window.addEventListener('elganador_banner_ads_updated', syncAutonomousBannerAds);
-    const expiryCheck = setInterval(syncAutonomousBannerAds, 60000);
-    return () => {
-      window.removeEventListener('storage', syncAutonomousBannerAds);
-      window.removeEventListener('elganador_banner_ads_updated', syncAutonomousBannerAds);
-      clearInterval(expiryCheck);
-    };
-  }, []);
-
-  // Lista unificada: Anuncio oficial de El Ganador + pautas pagadas autónomas + patrocinadores base
-  const activeSponsorAds = [
-    SPONSOR_CAROUSEL_ADS[0],
-    ...customBannerAds,
-    ...SPONSOR_CAROUSEL_ADS.slice(1),
-  ];
-  const safeAdIndex = currentAdIndex % activeSponsorAds.length;
-  const currentAd = activeSponsorAds[safeAdIndex] || SPONSOR_CAROUSEL_ADS[0];
-
-  useEffect(() => {
-    if (isAdPaused) return;
-    const interval = setInterval(() => {
-      setCurrentAdIndex((prev) => (prev + 1) % activeSponsorAds.length);
-    }, 4500);
-    return () => clearInterval(interval);
-  }, [isAdPaused, activeSponsorAds.length]);
-
-  // Precarga inmediata de todas las imágenes del carrusel para eliminar destellos negros
-  useEffect(() => {
-    activeSponsorAds.forEach((ad) => {
-      if (typeof window !== 'undefined' && ad?.image) {
-        const img = new Image();
-        img.src = ad.image;
-      }
-    });
-  }, [activeSponsorAds]);
-
-  const currentAdTheme = VIBRANT_AD_THEMES[safeAdIndex % VIBRANT_AD_THEMES.length];
   const { theme } = useTheme();
 
-  // Controladores táctiles y de avance / retroceso para el Carrusel de Patrocinadores
-  const adTouchStartX = useRef<number | null>(null);
-  const adTouchStartY = useRef<number | null>(null);
-  const adIsSwiping = useRef<boolean>(false);
-
-  const handlePrevAd = (e?: React.MouseEvent | React.TouchEvent) => {
-    if (e) {
-      e.stopPropagation();
-    }
-    setCurrentAdIndex((prev) => (prev - 1 + activeSponsorAds.length) % activeSponsorAds.length);
-  };
-
-  const handleNextAd = (e?: React.MouseEvent | React.TouchEvent) => {
-    if (e) {
-      e.stopPropagation();
-    }
-    setCurrentAdIndex((prev) => (prev + 1) % activeSponsorAds.length);
-  };
-
-  const handleAdTouchStart = (e: React.TouchEvent) => {
-    setIsAdPaused(true);
-    adTouchStartX.current = e.touches[0].clientX;
-    adTouchStartY.current = e.touches[0].clientY;
-    adIsSwiping.current = false;
-  };
-
-  const handleAdTouchEnd = (e: React.TouchEvent) => {
-    setIsAdPaused(false);
-    if (adTouchStartX.current === null) return;
-    const touchEndX = e.changedTouches[0].clientX;
-    const deltaX = touchEndX - adTouchStartX.current;
-    if (Math.abs(deltaX) > 35) {
-      adIsSwiping.current = true;
-      if (deltaX < 0) {
-        setCurrentAdIndex((prev) => (prev + 1) % activeSponsorAds.length);
-      } else {
-        setCurrentAdIndex((prev) => (prev - 1 + activeSponsorAds.length) % activeSponsorAds.length);
-      }
-    }
-    adTouchStartX.current = null;
-    adTouchStartY.current = null;
-  };
-
   // Estados para Vitrina Comercial B2B y Seguir Negocios Patrocinadores
-  const [selectedVitrinaAd, setSelectedVitrinaAd] = useState<(typeof SPONSOR_CAROUSEL_ADS)[0] | null>(null);
+  const [selectedVitrinaAd, setSelectedVitrinaAd] = useState<SponsorAdItem | null>(null);
   const [followedBrands, setFollowedBrands] = useState<Record<string, boolean>>({});
   const [brandFollowerCounts, setBrandFollowerCounts] = useState<Record<string, number>>({
     'TechStore Colombia': 1580,
@@ -897,24 +691,26 @@ export default function CompactWhiteMarketplacePage() {
     } catch {}
   }, []);
 
-  const handleToggleFollow = (brandName: string) => {
-    const isNowFollowing = !followedBrands[brandName];
-    const nextFollowed = { ...followedBrands, [brandName]: isNowFollowing };
-    setFollowedBrands(nextFollowed);
-    setBrandFollowerCounts((prev) => ({
-      ...prev,
-      [brandName]: isNowFollowing ? (prev[brandName] || 1500) + 1 : Math.max((prev[brandName] || 1500) - 1, 0),
-    }));
-    try {
-      localStorage.setItem('elganador_followed_brands', JSON.stringify(nextFollowed));
-    } catch {}
-    setVitrinaToast(
-      isNowFollowing
-        ? `¡Ahora sigues a ${brandName}! Recibirás notificaciones de sus próximos sorteos y ofertas.`
-        : `Has dejado de seguir a ${brandName}.`
-    );
-    setTimeout(() => setVitrinaToast(null), 3500);
-  };
+  const handleToggleFollow = useCallback((brandName: string) => {
+    setFollowedBrands((prev) => {
+      const isNowFollowing = !prev[brandName];
+      const nextFollowed = { ...prev, [brandName]: isNowFollowing };
+      setBrandFollowerCounts((prevCounts) => ({
+        ...prevCounts,
+        [brandName]: isNowFollowing ? (prevCounts[brandName] || 1500) + 1 : Math.max((prevCounts[brandName] || 1500) - 1, 0),
+      }));
+      try {
+        localStorage.setItem('elganador_followed_brands', JSON.stringify(nextFollowed));
+      } catch {}
+      setVitrinaToast(
+        isNowFollowing
+          ? `¡Ahora sigues a ${brandName}! Recibirás notificaciones de sus próximos sorteos y ofertas.`
+          : `Has dejado de seguir a ${brandName}.`
+      );
+      setTimeout(() => setVitrinaToast(null), 3500);
+      return nextFollowed;
+    });
+  }, []);
 
   // Estados para Me Gusta en Sorteos y Publicaciones
   const [likedRaffles, setLikedRaffles] = useState<string[]>([]);
@@ -1256,6 +1052,10 @@ export default function CompactWhiteMarketplacePage() {
       typeof window !== 'undefined' &&
       (window.innerWidth <= 768 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
 
+    if (!isMobileDevice) {
+      await loadWompiWidgetScript();
+    }
+
     // En móvil: Web Checkout oficial de Wompi en página completa (100% táctil: PSE, Nequi, DaviPlata, Tarjeta, Bancolombia, QR)
     if (isMobileDevice || typeof window === 'undefined' || !(window as unknown as { WidgetCheckout?: unknown }).WidgetCheckout) {
       const params = new URLSearchParams({
@@ -1316,15 +1116,12 @@ export default function CompactWhiteMarketplacePage() {
       }
     });
   };
-  const [pullDistance, setPullDistance] = useState<number>(0);
   const [sharedToast, setSharedToast] = useState<string | null>(null);
   const [shareModalItem, setShareModalItem] = useState<{ id: string; title: string; merchant: string; priceCop: string } | null>(null);
   const [selectedRaffleDetail, setSelectedRaffleDetail] = useState<any | null>(null);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [wonPrizes, setWonPrizes] = useState<WonPrize[]>([]);
   const [showNotifDropdown, setShowNotifDropdown] = useState<boolean>(false);
-  const touchStartYRef = useRef<number | null>(null);
-  const pullRafRef = useRef<number | null>(null);
 
   const { data: feed, isRefreshing, lastSync, refreshNow } = useRealtimeFeed(
     INITIAL_FEED_DATA,
@@ -1432,48 +1229,6 @@ export default function CompactWhiteMarketplacePage() {
     refreshNow(true);
   }, [refreshNow]);
 
-  const handleTouchStart = useCallback((e: React.TouchEvent) => {
-    if (typeof window !== 'undefined' && window.scrollY === 0) {
-      touchStartYRef.current = e.touches[0].clientY;
-    } else {
-      touchStartYRef.current = null;
-    }
-  }, []);
-
-  const handleTouchMove = useCallback((e: React.TouchEvent) => {
-    if (touchStartYRef.current === null) return;
-    if (typeof window !== 'undefined' && window.scrollY > 0) {
-      touchStartYRef.current = null;
-      if (pullRafRef.current) cancelAnimationFrame(pullRafRef.current);
-      setPullDistance(0);
-      return;
-    }
-    const deltaY = e.touches[0].clientY - touchStartYRef.current;
-    if (deltaY > 0) {
-      if (pullRafRef.current) cancelAnimationFrame(pullRafRef.current);
-      pullRafRef.current = requestAnimationFrame(() => {
-        setPullDistance(Math.min(92, deltaY * 0.45));
-      });
-    } else {
-      setPullDistance(0);
-    }
-  }, []);
-
-  const handleTouchEnd = useCallback(
-    (e: React.TouchEvent) => {
-      if (pullRafRef.current) cancelAnimationFrame(pullRafRef.current);
-      if (touchStartYRef.current !== null && typeof window !== 'undefined' && window.scrollY === 0) {
-        const endY = e.changedTouches?.[0]?.clientY ?? touchStartYRef.current;
-        if (endY - touchStartYRef.current > 65 || pullDistance >= 50) {
-          manualRefresh();
-        }
-      }
-      touchStartYRef.current = null;
-      setPullDistance(0);
-    },
-    [pullDistance, manualRefresh]
-  );
-
   const liveRoomsList = feed?.liveRooms ?? LIVE_MINI_ROOMS;
   const apiRaffles = feed?.raffles ?? [];
   const existingIds = new Set([...customRaffles.map((r) => r.id), ...apiRaffles.map((r) => r.id)]);
@@ -1524,7 +1279,7 @@ export default function CompactWhiteMarketplacePage() {
         style={{ cursor: 'pointer' }}
         title="Ver detalle del sorteo"
       >
-        <img src={item.image} alt={item.title} loading="lazy" />
+        <img src={item.image} alt={item.title} loading="lazy" decoding="async" />
         <span className={variant === 'urgent' ? 'urgent-time-badge' : 'compact-date-badge'}>
           {item.timeLabel}
         </span>
@@ -1629,12 +1384,7 @@ export default function CompactWhiteMarketplacePage() {
   );
 
   return (
-    <div
-      className="app-shell"
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
-    >
+    <div className="app-shell">
       {/* BARRA SUPERIOR NEGRA DE LUJO */}
       <header
         className="app-topbar"
@@ -1686,17 +1436,17 @@ export default function CompactWhiteMarketplacePage() {
             title="Volver al inicio y actualizar"
           >
             <img
-              src="/banner-el-ganador-oficial.png?v=4"
+              src="/logo-topbar.png"
               alt="Logo El Ganador"
+              width={48}
+              height={32}
+              decoding="async"
               style={{
                 height: '32px',
                 width: 'auto',
                 maxWidth: '48px',
                 objectFit: 'contain',
                 display: 'block',
-                filter: theme === 'dark'
-                  ? 'drop-shadow(0 0 10px rgba(255, 255, 255, 0.4)) drop-shadow(0 2px 6px rgba(0,0,0,0.7))'
-                  : 'drop-shadow(0 2px 6px rgba(0,0,0,0.25))',
               }}
             />
             <div>
@@ -1948,9 +1698,7 @@ export default function CompactWhiteMarketplacePage() {
             left: 0,
             width: '100%',
             height: '100%',
-            backgroundColor: 'rgba(0,0,0,0.65)',
-            backdropFilter: 'blur(4px)',
-            WebkitBackdropFilter: 'blur(4px)',
+            backgroundColor: 'rgba(0,0,0,0.68)',
             zIndex: 10000,
             display: 'flex',
           }}
@@ -2037,6 +1785,32 @@ export default function CompactWhiteMarketplacePage() {
               <Link href="/certificado-matematico" onClick={() => setShowMobileMenu(false)} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '10px', textDecoration: 'none', color: 'inherit', fontWeight: 600 }}>
                 <span>📐</span> Cálculo Matemático
               </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMobileMenu(false);
+                  if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new Event('elganador:open-install'));
+                  }
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(2, 132, 199, 0.45)',
+                  background: theme === 'dark' ? 'rgba(2, 132, 199, 0.16)' : '#f0f9ff',
+                  color: '#0284c7',
+                  fontWeight: 800,
+                  fontSize: '0.9rem',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  width: '100%',
+                }}
+              >
+                <span>📲</span> Instalar App en Celular
+              </button>
             </nav>
 
             {/* Botón Cerrar Sesión en el menú móvil */}
@@ -2071,27 +1845,19 @@ export default function CompactWhiteMarketplacePage() {
         </div>
       )}
 
-      {/* INDICADOR TÁCTIL PULL-TO-REFRESH DORADO / ESMERALDA */}
-      <div
-        className={`ptr-indicator-bar ${isRefreshing || pullDistance > 8 ? 'is-visible' : ''}`}
-        style={{
-          height: isRefreshing ? '46px' : `${Math.round(pullDistance)}px`,
-        }}
-        aria-live="polite"
-      >
-        <div className="ptr-pill-badge">
-          <span className={`ptr-spinner-icon ${isRefreshing || pullDistance >= 50 ? 'is-spinning' : ''}`}>
-            ↻
-          </span>
-          <span>
-            {isRefreshing
-              ? 'Actualizando sorteos en tiempo real...'
-              : pullDistance >= 50
-              ? 'Suelta para actualizar el feed'
-              : 'Desliza hacia abajo para actualizar'}
-          </span>
+      {/* INDICADOR LIVIANO DE ACTUALIZACIÓN (SIN BLOQUEAR TÁCTIL) */}
+      {isRefreshing && (
+        <div
+          className="ptr-indicator-bar is-visible"
+          style={{ height: '44px' }}
+          aria-live="polite"
+        >
+          <div className="ptr-pill-badge">
+            <span className="ptr-spinner-icon is-spinning">↻</span>
+            <span>Actualizando sorteos en tiempo real...</span>
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="desktop-workspace-grid">
         <DesktopSidebar />
@@ -2193,365 +1959,13 @@ export default function CompactWhiteMarketplacePage() {
             - Controles de carrusel perfectamente centrados abajo (sin solapamiento)
             - Flechas compactas + swipe táctil + paginación por píldora activa
             ========================================================================= */}
-        <section
-          id="estacion-patrocinadores"
-          className="official-ad-showcase vibrant-sponsor-banner"
-          aria-label="Carrusel Publicitario de Patrocinadores"
-          style={{
-            ['--ad-vibrant-bg' as string]: currentAdTheme.bg,
-            ['--ad-vibrant-border' as string]: currentAdTheme.border,
-            ['--ad-vibrant-shadow' as string]: currentAdTheme.shadow,
-            background: currentAdTheme.bg,
-            borderColor: currentAdTheme.border,
-            boxShadow: currentAdTheme.shadow,
-            cursor: 'pointer',
-            transition: 'background 0.8s ease, border-color 0.8s ease, box-shadow 0.8s ease',
-            margin: '8px 0 14px 0',
-            width: '100%',
-          } as React.CSSProperties}
-          onClick={() => {
-            if (adIsSwiping.current) {
-              adIsSwiping.current = false;
-              return;
-            }
-            setSelectedVitrinaAd(currentAd);
-          }}
-          onMouseEnter={() => setIsAdPaused(true)}
-          onMouseLeave={() => setIsAdPaused(false)}
-          onTouchStart={handleAdTouchStart}
-          onTouchEnd={handleAdTouchEnd}
-        >
-          <div className="carousel-ad-wrapper" style={{ padding: '0 0 14px 0', width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', boxSizing: 'border-box' }}>
-            {/* CONTENIDO CENTRADO Y UNIFORME */}
-            <div className="official-ad-content" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '8px', width: '100%' }}>
-              
-              {/* FOTO GRANDE Y DESTACADA CON TRANSICIÓN CROSSFADE (CERO DESTELLO NEGRO) */}
-              <div
-                className="official-ad-media"
-                style={{
-                  position: 'relative',
-                  width: '100%',
-                  height: '255px',
-                  borderRadius: '0px',
-                  overflow: 'hidden',
-                  background: '#000000',
-                  boxShadow: '0 4px 16px rgba(0,0,0,0.3)',
-                  margin: '0',
-                }}
-              >
-                {activeSponsorAds.map((ad, idx) => {
-                  const isActive = idx === safeAdIndex;
-                  const isOfficial = ad.id === 'ad-el-ganador-oficial';
-                  return (
-                    <div
-                      key={ad.id || idx}
-                      className={`official-ad-slide ${isOfficial ? 'is-official-brand' : ''}`}
-                      style={{
-                        position: 'absolute',
-                        inset: 0,
-                        opacity: isActive ? 1 : 0,
-                        zIndex: isActive ? 2 : 1,
-                        transition: 'opacity 0.65s cubic-bezier(0.4, 0, 0.2, 1)',
-                        pointerEvents: isActive ? 'auto' : 'none',
-                        background: isOfficial
-                          ? 'radial-gradient(ellipse at center, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.08) 35%, #000000 78%)'
-                          : '#0a0a0c',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        overflow: 'hidden',
-                      }}
-                    >
-                      <img
-                        src={ad.image}
-                        alt={ad.brand}
-                        loading="eager"
-                        decoding="async"
-                        style={{
-                          width: '100%',
-                          height: '100%',
-                          objectFit: isOfficial ? 'contain' : 'cover',
-                          borderRadius: '0px',
-                          background: 'transparent',
-                          padding: isOfficial ? '8px 14px' : '0',
-                          filter: isOfficial
-                            ? 'drop-shadow(0 0 28px rgba(255, 255, 255, 0.38)) drop-shadow(0 10px 22px rgba(0,0,0,0.85))'
-                            : 'none',
-                        }}
-                      />
-                    </div>
-                  );
-                })}
-
-                {/* BADGE FLOTANTE DE PATROCINADOR VIP (SIEMPRE VISIBLE POR ENCIMA DE LAS FOTOS) */}
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: '10px',
-                    left: '10px',
-                    zIndex: 25,
-                    background: 'rgba(5, 7, 10, 0.88)',
-                    border: '1px solid rgba(255, 215, 0, 0.65)',
-                    color: '#ffd700',
-                    fontSize: '11px',
-                    fontWeight: 900,
-                    padding: '4px 10px',
-                    borderRadius: '8px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    letterSpacing: '0.35px',
-                    boxShadow: '0 4px 14px rgba(0, 0, 0, 0.7)',
-                    backdropFilter: 'blur(6px)',
-                    WebkitBackdropFilter: 'blur(6px)',
-                    pointerEvents: 'none',
-                  }}
-                >
-                  🔥 PATROCINADOR VIP
-                </div>
-              </div>
-
-              {/* INFORMACIÓN COMPACTA Y COMERCIAL DE ALTO IMPACTO */}
-              <div className="official-ad-text" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '4px', width: '100%', padding: '14px 14px 2px 14px', boxSizing: 'border-box' }}>
-                <div className="ad-pill-and-counter" style={{ marginBottom: '1px' }}>
-                  <span
-                    className="official-ad-pill"
-                    style={{
-                      background: currentAdTheme.tagBg,
-                      border: `1px solid ${currentAdTheme.tagBorder}`,
-                      color: '#ffffff',
-                      fontSize: '0.68rem',
-                      padding: '2px 10px',
-                      borderRadius: '999px',
-                      fontWeight: 800,
-                    }}
-                  >
-                    {currentAd.tag}
-                  </span>
-                </div>
-
-                <h3
-                  style={{
-                    fontSize: '1.02rem',
-                    fontWeight: 900,
-                    margin: '1px 0',
-                    lineHeight: 1.2,
-                    textAlign: 'center',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    maxWidth: '100%',
-                    color: '#ffffff',
-                    letterSpacing: '-0.2px',
-                  }}
-                >
-                  {currentAd.title}
-                </h3>
-
-                <p
-                  style={{
-                    fontSize: '0.74rem',
-                    lineHeight: 1.35,
-                    margin: 0,
-                    textAlign: 'center',
-                    height: '2.6em',
-                    display: '-webkit-box',
-                    WebkitLineClamp: 2,
-                    WebkitBoxOrient: 'vertical',
-                    overflow: 'hidden',
-                    opacity: 0.95,
-                    color: '#ffffff',
-                    maxWidth: '92%',
-                  }}
-                >
-                  {currentAd.description}
-                </p>
-
-                {/* MÉTRICA EN VIVO Y BOTÓN SEGUIR CENTRADOS */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', margin: '3px 0' }}>
-                  <span suppressHydrationWarning style={{ fontSize: '0.7rem', color: '#ffffff', background: 'rgba(0,0,0,0.35)', padding: '2px 8px', borderRadius: '6px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    👥 {(brandFollowerCounts[currentAd.brand] || 1580).toLocaleString()} pendientes
-                  </span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleToggleFollow(currentAd.brand);
-                    }}
-                    style={{
-                      padding: '2px 8px',
-                      borderRadius: '6px',
-                      border: '1px solid #ffffff',
-                      background: followedBrands[currentAd.brand] ? '#10b981' : 'rgba(255,255,255,0.22)',
-                      color: '#ffffff',
-                      fontSize: '0.7rem',
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                      transition: 'all 0.2s ease',
-                    }}
-                    title="Seguir empresa para recibir alertas de sus rifas y descuentos"
-                  >
-                    {followedBrands[currentAd.brand] ? '✓ Siguiendo' : '🔔 Seguir'}
-                  </button>
-                </div>
-
-                {/* ACCIONES DEL PATROCINADOR CENTRADAS */}
-                <div className="official-ad-actions" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginTop: '3px' }}>
-                  <button
-                    type="button"
-                    className="btn-ad-emerald"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedVitrinaAd(currentAd);
-                    }}
-                    style={{
-                      background: currentAdTheme.btnBg,
-                      color: currentAdTheme.btnText,
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                      border: 'none',
-                      fontSize: '0.78rem',
-                      padding: '6px 14px',
-                      borderRadius: '8px',
-                      boxShadow: '0 3px 10px rgba(0,0,0,0.25)',
-                    }}
-                  >
-                    ⚡ Ver Vitrina & Sorteo →
-                  </button>
-                  <span
-                    className="ad-coupon-tag"
-                    style={{
-                      background: currentAdTheme.couponBg,
-                      color: currentAdTheme.couponColor,
-                      border: '1px dashed rgba(255, 255, 255, 0.7)',
-                      fontSize: '0.7rem',
-                      padding: '4px 8px',
-                      borderRadius: '6px',
-                      fontWeight: 700,
-                    }}
-                  >
-                    {currentAd.coupon}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* PAGINADOR DE CARRUSEL 100% CENTRADO */}
-            <div
-              className="ad-carousel-controls ad-carousel-paginator"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '16px',
-                width: '100%',
-                margin: '12px auto 4px auto',
-                padding: '4px 0',
-                textAlign: 'center',
-                boxSizing: 'border-box',
-              }}
-            >
-              <button
-                type="button"
-                onClick={handlePrevAd}
-                className="ad-nav-arrow-compact"
-                aria-label="Patrocinador anterior"
-                title="Patrocinador anterior"
-                style={{
-                  width: '30px',
-                  height: '30px',
-                  minWidth: '30px',
-                  minHeight: '30px',
-                  borderRadius: '50%',
-                  background: 'rgba(0, 0, 0, 0.45)',
-                  border: '1.5px solid rgba(255, 255, 255, 0.5)',
-                  color: '#ffffff',
-                  fontSize: '16px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  padding: 0,
-                  margin: 0,
-                  lineHeight: 1,
-                  flexShrink: 0,
-                }}
-              >
-                ‹
-              </button>
-
-              <div
-                className="ad-dots-row"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
-                  margin: '0',
-                  padding: '5px 12px',
-                  background: 'rgba(0, 0, 0, 0.35)',
-                  borderRadius: '999px',
-                  border: '1px solid rgba(255, 255, 255, 0.25)',
-                  flexShrink: 0,
-                }}
-              >
-                {activeSponsorAds.map((ad, idx) => (
-                  <button
-                    key={ad.id}
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setCurrentAdIndex(idx);
-                    }}
-                    className="ad-dot-btn"
-                    style={{
-                      width: safeAdIndex === idx ? '24px' : '8px',
-                      height: '8px',
-                      borderRadius: '999px',
-                      border: 'none',
-                      padding: 0,
-                      cursor: 'pointer',
-                      background: safeAdIndex === idx ? '#ffd700' : 'rgba(255, 255, 255, 0.4)',
-                      boxShadow: safeAdIndex === idx ? '0 0 8px rgba(255, 215, 0, 0.6)' : 'none',
-                      transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
-                    }}
-                    aria-label={`Ver patrocinador ${idx + 1}: ${ad.brand}`}
-                    title={ad.brand}
-                  />
-                ))}
-              </div>
-
-              <button
-                type="button"
-                onClick={handleNextAd}
-                className="ad-nav-arrow-compact"
-                aria-label="Siguiente patrocinador"
-                title="Siguiente patrocinador"
-                style={{
-                  width: '30px',
-                  height: '30px',
-                  minWidth: '30px',
-                  minHeight: '30px',
-                  borderRadius: '50%',
-                  background: 'rgba(0, 0, 0, 0.45)',
-                  border: '1.5px solid rgba(255, 255, 255, 0.5)',
-                  color: '#ffffff',
-                  fontSize: '16px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  padding: 0,
-                  margin: 0,
-                  lineHeight: 1,
-                  flexShrink: 0,
-                }}
-              >
-                ›
-              </button>
-            </div>
-          </div>
-        </section>
+        <SponsorCarousel
+          baseAds={SPONSOR_CAROUSEL_ADS}
+          followedBrands={followedBrands}
+          brandFollowerCounts={brandFollowerCounts}
+          onSelectAd={setSelectedVitrinaAd}
+          onToggleFollow={handleToggleFollow}
+        />
 
 
         {/* FILTRO COMPACTO DE CATEGORÍAS */}
