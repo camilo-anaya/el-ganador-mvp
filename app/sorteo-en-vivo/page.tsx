@@ -1284,20 +1284,20 @@ export default function LiveDrawDemoPage() {
     if (!ctx) return;
 
     const isCompactMobile = typeof window !== "undefined" && window.innerWidth <= 900;
-    const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, isCompactMobile ? 1.5 : 2) : 1;
+    const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, isCompactMobile ? 1.25 : 2) : 1;
     const size = 480; // Diámetro nominal del chasis con escalado de alta fidelidad
-    canvas.width = size * dpr;
-    canvas.height = size * dpr;
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
 
     const radius = size / 2;
     const centerX = size / 2;
     const centerY = size / 2;
 
     const totalCount = eligibleNumbers.length;
-    // En móviles Android/iOS usamos densidad óptima (máx 55 balotas) para 60 FPS fluidos sin lag
-    const maxBalls = isCompactMobile ? 55 : totalCount <= 200 ? totalCount : 120;
+    // En móviles Android/iOS usamos densidad óptima (máx 42 balotas) para 60 FPS reales sin calentamiento ni lag
+    const maxBalls = isCompactMobile ? 42 : totalCount <= 200 ? totalCount : 120;
     const renderCount = Math.min(totalCount, maxBalls);
-    const ballRadius = renderCount <= 60 ? 20 : renderCount <= 100 ? 18.5 : renderCount <= 200 ? 14 : 11;
+    const ballRadius = renderCount <= 50 ? 22 : renderCount <= 100 ? 18.5 : renderCount <= 200 ? 14 : 11;
 
     // Pre-renderizado de sprite en Canvas Offscreen para aceleración por GPU.
     // Evita 21.600 asignaciones/segundo de createRadialGradient y garantiza 60/120 FPS fluidos.
@@ -1569,17 +1569,18 @@ export default function LiveDrawDemoPage() {
         ctx.restore();
       }
 
-      // Reposo inteligente: una vez asentadas las balotas en modo espera/revelado, dormir el loop 60 FPS para liberar 100% CPU/GPU en Android
-      if (isIdleOrReveal && idleSettleFrames >= 75) {
-        wakeCheckTimer = window.setTimeout(() => {
+      // Reposo real (0 FPS en CPU/GPU): una vez asentadas las balotas en espera/revelado, no vuelve a dibujar hasta que arranque el sorteo
+      if (isIdleOrReveal && idleSettleFrames >= 55) {
+        const pollStageWake = () => {
           if (!running) return;
           if (stageRef.current !== "idle" && stageRef.current !== "reveal") {
             idleSettleFrames = 0;
             scheduleNextFrame();
           } else {
-            wakeCheckTimer = window.setTimeout(render, 300);
+            wakeCheckTimer = window.setTimeout(pollStageWake, 220);
           }
-        }, 250);
+        };
+        wakeCheckTimer = window.setTimeout(pollStageWake, 220);
         return;
       }
 

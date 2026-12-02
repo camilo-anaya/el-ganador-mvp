@@ -147,20 +147,40 @@ a,
   }
 
   /* 5. Aceleración GPU dedicada para la sala de Balotera (/sorteo-en-vivo) en Android */
-  .liveDemoPage .globeGlassThicknessRim,
-  .liveDemoPage .studioAmbientGlow,
-  .liveDemoPage .globeHaloRing,
-  .liveDemoPage .stageSpotlight {
+  /* Eliminar todos los filtros blur(32px) y drop-shadow(54px) que saturan la GPU móvil */
+  .liveDemoPage *,
+  .liveDemoPage *::before,
+  .liveDemoPage *::after {
     filter: none !important;
+    -webkit-filter: none !important;
+    text-shadow: none !important;
+  }
+
+  /* Ocultar capas puramente decorativas de alto costo GPU (halos borrosos y decenas de chispas/estrellas SVG infinitas) */
+  .liveDemoPage .stageSpotlightGlow,
+  .liveDemoPage .machineHalo,
+  .liveDemoPage .baloteraSparkleHalo,
+  .liveDemoPage .baloteraBezelGlints,
+  .liveDemoPage .wheelSparkleHalo,
+  .liveDemoPage .wheelBezelGlints,
+  .liveDemoPage .studioTopLightBeam,
+  .liveDemoPage .studioBottomLightBeam {
+    display: none !important;
+  }
+
+  /* Pausar animaciones CSS infinitas decorativas para dedicar 100% de FPS al canvas de balotas */
+  .liveDemoPage .casinoBulbGlass,
+  .liveDemoPage .turbineAirPulse,
+  .liveDemoPage .reminderBellIcon,
+  .liveDemoPage .wheelTouchPrompt,
+  .liveDemoPage .wheelTouchPrompt .touchHand,
+  .liveDemoPage .tvSponsorBumper4s::before,
+  .liveDemoPage .tvSponsorBumper4s::after {
     animation: none !important;
   }
 
   .liveDemoPage .physicsCanvas {
     transform: translateZ(0);
     will-change: transform;
-  }
-
-  .liveDemoPage * {
-    text-shadow: none !important;
   }
 }
