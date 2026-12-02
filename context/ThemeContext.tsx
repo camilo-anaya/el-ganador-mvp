@@ -41,12 +41,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     if (mode === 'dark') {
       html.classList.add('dark');
       html.classList.remove('light');
-      body.classList.add('dark');
+      body.classList.add('dark', 'dark-mode');
       body.classList.remove('light');
     } else {
       html.classList.remove('dark');
       html.classList.add('light');
-      body.classList.remove('dark');
+      body.classList.remove('dark', 'dark-mode');
       body.classList.add('light');
     }
 
@@ -109,7 +109,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     // 2. Cargar preferencia guardada (predeterminado: 'system' → lee el tema nativo del teléfono)
     const readSavedPref = (): ThemePreference => {
       try {
-        const stored = localStorage.getItem('elganador_theme_preference') as ThemePreference | null;
+        localStorage.removeItem('elganador_theme_preference');
+        const stored = localStorage.getItem('elganador_theme_pref_v2') as ThemePreference | null;
         if (stored === 'light' || stored === 'dark' || stored === 'system') {
           return stored;
         }
@@ -170,7 +171,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const setThemePreference = (pref: ThemePreference) => {
     setThemePreferenceState(pref);
     try {
-      localStorage.setItem('elganador_theme_preference', pref);
+      localStorage.setItem('elganador_theme_pref_v2', pref);
     } catch {}
 
     const mediaQuery = typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)') : null;

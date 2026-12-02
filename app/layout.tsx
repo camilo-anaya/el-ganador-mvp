@@ -106,7 +106,8 @@ export default function RootLayout({
             __html: `
               (function() {
                 try {
-                  var p = localStorage.getItem('elganador_theme_preference') || 'system';
+                  try { localStorage.removeItem('elganador_theme_preference'); } catch(_) {}
+                  var p = localStorage.getItem('elganador_theme_pref_v2') || 'system';
                   var m = p;
                   if (p !== 'light' && p !== 'dark') {
                     m = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';

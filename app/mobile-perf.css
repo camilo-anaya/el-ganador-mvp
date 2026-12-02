@@ -3,6 +3,18 @@
    Elimina congelamientos táctiles, sobrecarga GPU (backdrop-filter) y jank
    ========================================================================== */
 
+/* Respaldo CSS nativo inmediato para teléfonos en Modo Oscuro antes de hidratar JS */
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme='light']),
+  html:not([data-theme='light']) body,
+  html:not([data-theme='light']) .app-shell,
+  html:not([data-theme='light']) .desktop-workspace-grid,
+  html:not([data-theme='light']) .app-scroll-canvas {
+    background: #000000 !important;
+    color: #ffffff !important;
+  }
+}
+
 /* Respuesta táctil instantánea sin retardo de 300ms en botones y enlaces */
 button,
 a,
