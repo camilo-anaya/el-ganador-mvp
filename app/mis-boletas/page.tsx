@@ -9,6 +9,12 @@ import { supabase } from '@/lib/supabase';
 import CalendarReminderButton from '../components/CalendarReminderButton';
 import WhatsAppReceiptButton from '../components/WhatsAppReceiptButton';
 import SocialShareModal from '../components/SocialShareModal';
+import {
+  fetchActiveSession,
+  readClientSessionSync,
+  savePostLoginReturn,
+  type ActiveClientSession,
+} from '@/lib/clientAuth';
 
 interface UserTicket {
   id: string;
@@ -33,6 +39,29 @@ export default function MisBoletasClientePage() {
   const [ticketsList, setTicketsList] = useState<UserTicket[]>(MY_TICKETS);
   const [payingTicketId, setPayingTicketId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [session, setSession] = useState<ActiveClientSession>(() => readClientSessionSync());
+  const [authChecked, setAuthChecked] = useState(false);
+  const [isWompiReturn, setIsWompiReturn] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (typeof window !== 'undefined') {
+      const p = new URLSearchParams(window.location.search);
+      if (p.get('ref') || p.get('id') || p.get('status')) {
+        setIsWompiReturn(true);
+      }
+    }
+    fetchActiveSession()
+      .then((s) => {
+        if (active) setSession(s);
+      })
+      .finally(() => {
+        if (active) setAuthChecked(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let localTickets: UserTicket[] = [];
@@ -432,7 +461,75 @@ export default function MisBoletasClientePage() {
 
           {/* LISTADO DE BOLETAS ESTRUCTURADAS EN RECUADROS */}
           <section className="native-bottom-safe-space" style={{ padding: '8px 16px', maxWidth: '780px', margin: '0 auto' }}>
-            {visibleTickets.length === 0 ? (
+            {authChecked && !session.loggedIn && !isWompiReturn ? (
+              <div
+                style={{
+                  background: 'linear-gradient(145deg, #10141e 0%, #080a0f 100%)',
+                  border: '1px solid rgba(56, 189, 248, 0.4)',
+                  borderRadius: '18px',
+                  textAlign: 'center',
+                  padding: '36px 22px',
+                  boxShadow: '0 10px 30px rgba(0, 0, 0, 0.5)',
+                }}
+              >
+                <div style={{ fontSize: '2.8rem', marginBottom: '10px' }}>🔐</div>
+                <span style={{ margin: '0 0 8px', color: '#ffffff', fontSize: '18px', fontWeight: 900, display: 'block' }}>
+                  Inicia sesión para ver tus boletas
+                </span>
+                <p style={{ color: '#94a3b8', fontSize: '13px', margin: '0 0 20px', lineHeight: 1.5 }}>
+                  Tus números sellados con SHA-256 y comprobantes de Wompi quedan vinculados de forma segura a tu cuenta.
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxWidth: '300px', margin: '0 auto' }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      savePostLoginReturn('/mis-boletas');
+                      window.location.href = '/api/auth/google/start?role=customer';
+                    }}
+                    style={{
+                      background: '#ffffff',
+                      color: '#0f172a',
+                      fontWeight: 800,
+                      border: 'none',
+                      padding: '12px 18px',
+                      borderRadius: '12px',
+                      fontSize: '14px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Continuar con Google
+                  </button>
+                  <Link
+                    href="/ingreso?mode=login&role=customer&next=%2Fmis-boletas"
+                    onClick={() => savePostLoginReturn('/mis-boletas')}
+                    style={{
+                      display: 'inline-block',
+                      background: 'linear-gradient(135deg, #007AFF 0%, #0056b3 100%)',
+                      color: '#ffffff',
+                      fontWeight: 800,
+                      textDecoration: 'none',
+                      padding: '12px 18px',
+                      borderRadius: '12px',
+                      fontSize: '14px',
+                    }}
+                  >
+                    Iniciar sesión / Crear cuenta
+                  </Link>
+                  <Link
+                    href="/"
+                    style={{
+                      color: '#94a3b8',
+                      fontSize: '12.5px',
+                      fontWeight: 600,
+                      textDecoration: 'none',
+                      paddingTop: '4px',
+                    }}
+                  >
+                    Seguir explorando sorteos →
+                  </Link>
+                </div>
+              </div>
+            ) : visibleTickets.length === 0 ? (
               <div
                 style={{
                   background: 'linear-gradient(145deg, #10141e 0%, #080a0f 100%)',

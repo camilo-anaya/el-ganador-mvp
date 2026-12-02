@@ -11,6 +11,7 @@ import BusinessPlansPreview from "@/app/components/BusinessPlansPreview";
 import { isNativeMobileApp } from "@/lib/compliance";
 import { useTheme } from "@/context/ThemeContext";
 import { supabase } from "@/lib/supabase";
+import { consumePostLoginReturn, savePostLoginReturn } from "@/lib/clientAuth";
 import "./page.css";
 
 type Role = "customer" | "business";
@@ -21,7 +22,16 @@ function IngresoContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialMode = searchParams.get("mode");
+  const nextParam = searchParams.get("next");
+  const safeNextParam =
+    nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "";
   const { theme } = useTheme();
+
+  useEffect(() => {
+    if (safeNextParam) {
+      savePostLoginReturn(safeNextParam);
+    }
+  }, [safeNextParam]);
 
   // =========================================================================
   // 1. ESTADO DE NAVEGACIÓN MÓVIL EXIGIDO: view ('welcome' | 'login' | 'register')
@@ -228,7 +238,10 @@ function IngresoContent() {
         throw new Error(data.error || "No fue posible autenticar.");
       }
 
-      const targetRoute = effectiveRole === "business" ? "/empresario" : "/";
+      const targetRoute =
+        effectiveRole === "business"
+          ? "/empresario"
+          : safeNextParam || consumePostLoginReturn("/");
 
       if (typeof window !== "undefined") {
         const storedRole = effectiveRole === "business" ? "business" : "buyer";
@@ -271,7 +284,10 @@ function IngresoContent() {
         }
       }, 150);
     } catch (err: any) {
-      const targetRoute = effectiveRole === "business" ? "/empresario" : "/";
+      const targetRoute =
+        effectiveRole === "business"
+          ? "/empresario"
+          : safeNextParam || consumePostLoginReturn("/");
       if (typeof window !== "undefined") {
         const storedRole = effectiveRole === "business" ? "business" : "buyer";
         localStorage.setItem("elganador_role", storedRole);
@@ -398,6 +414,9 @@ function IngresoContent() {
     setAuthSuccess("Conectando con Google...");
     try {
       localStorage.setItem("el_ganador_role", targetRole);
+      if (safeNextParam && targetRole !== "business") {
+        savePostLoginReturn(safeNextParam);
+      }
 
       // 1. Priorizar Google OAuth directo en nuestro propio dominio (sin mostrar supabase.co)
       try {

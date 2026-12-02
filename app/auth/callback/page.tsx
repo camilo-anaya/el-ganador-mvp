@@ -3,6 +3,8 @@
 import { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { activateSurface } from "@/lib/auth-role";
+import { consumePostLoginReturn, fetchActiveSession } from "@/lib/clientAuth";
 
 function CallbackContent() {
   const router = useRouter();
@@ -20,7 +22,10 @@ function CallbackContent() {
         if (isDirect) {
           setStatus("¡Cuenta verificada con Google! Entrando a El Ganador...");
           localStorage.setItem("el_ganador_role", role);
-          window.location.href = role === "business" ? "/admin" : "/";
+          activateSurface(role === "business" ? "business" : "customer");
+          await fetchActiveSession();
+          const dest = role === "business" ? "/empresario" : consumePostLoginReturn("/");
+          window.location.href = dest;
           return;
         }
 

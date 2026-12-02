@@ -11,15 +11,23 @@ import { getUserSession } from '@/lib/nativeActions';
 import { supabase } from '@/lib/supabase';
 import { performLogout } from '@/lib/logout';
 import { ensureNativeNotificationPermission } from '@/lib/nativeNotifications';
+import {
+  fetchActiveSession,
+  readClientSessionSync,
+  savePostLoginReturn,
+  type ActiveClientSession,
+} from '@/lib/clientAuth';
 
 const IPHONE_AVATARS = ['👑', '🦁', '⚡', '💎', '🚀', '🏆'];
 
 export default function PerfilClientePage() {
   const router = useRouter();
-  const [name, setName] = useState('Carlos Pérez');
-  const [email, setEmail] = useState('carlos@elganador.co');
-  const [phone, setPhone] = useState('+57 300 456 7890');
-  const [city, setCity] = useState('Barranquilla, Colombia');
+  const [session, setSession] = useState<ActiveClientSession>(() => readClientSessionSync());
+  const [authChecked, setAuthChecked] = useState(false);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [city, setCity] = useState('Colombia');
   const [avatarEmoji, setAvatarEmoji] = useState('👑');
   const [defaultPayment, setDefaultPayment] = useState<'nequi' | 'pse' | 'tarjeta'>('nequi');
   const [notifyWhatsapp, setNotifyWhatsapp] = useState(true);
@@ -29,42 +37,58 @@ export default function PerfilClientePage() {
   const { theme, themePreference, setThemePreference, toggleTheme } = useTheme();
   const [showThemeModal, setShowThemeModal] = useState(false);
 
-  // 1. Carga inicial desde localStorage
+  // 1. Verificar sesión real (/api/auth/me + localStorage) y cargar perfil solo si hay sesión activa
   useEffect(() => {
-    try {
-      const savedProfile = localStorage.getItem('elganador_client_profile');
-      if (savedProfile) {
-        const p = JSON.parse(savedProfile);
-        if (p.name) setName(p.name);
-        if (p.email) setEmail(p.email);
-        if (p.phone) setPhone(p.phone);
-        if (p.city) setCity(p.city);
-        if (p.avatarEmoji && IPHONE_AVATARS.includes(p.avatarEmoji)) setAvatarEmoji(p.avatarEmoji);
-        if (p.defaultPayment) setDefaultPayment(p.defaultPayment);
-        if (typeof p.notifyWhatsapp === 'boolean') setNotifyWhatsapp(p.notifyWhatsapp);
-        if (typeof p.notifyLiveDraws === 'boolean') setNotifyLiveDraws(p.notifyLiveDraws);
-      } else {
-        const s = getUserSession();
-        if (s.name) setName(s.name);
-        if (s.email) setEmail(s.email);
-        if (s.phone) setPhone(s.phone);
-        if (s.city) setCity(s.city);
-      }
+    let active = true;
+    const init = async () => {
+      try {
+        const live = await fetchActiveSession();
+        if (!active) return;
+        setSession(live);
 
-      const savedEmoji = localStorage.getItem('elganador_client_avatar_emoji');
-      if (savedEmoji && IPHONE_AVATARS.includes(savedEmoji)) {
-        setAvatarEmoji(savedEmoji);
+        if (live.loggedIn) {
+          const savedProfile = localStorage.getItem('elganador_client_profile');
+          if (savedProfile) {
+            const p = JSON.parse(savedProfile);
+            setName(p.name && p.name !== 'Carlos Pérez' ? p.name : live.name);
+            setEmail(p.email && p.email !== 'carlos@elganador.co' ? p.email : live.email);
+            setPhone(p.phone || live.phone || '');
+            setCity(p.city || live.city || 'Colombia');
+            if (p.avatarEmoji && IPHONE_AVATARS.includes(p.avatarEmoji)) setAvatarEmoji(p.avatarEmoji);
+            if (p.defaultPayment) setDefaultPayment(p.defaultPayment);
+            if (typeof p.notifyWhatsapp === 'boolean') setNotifyWhatsapp(p.notifyWhatsapp);
+            if (typeof p.notifyLiveDraws === 'boolean') setNotifyLiveDraws(p.notifyLiveDraws);
+          } else {
+            const s = getUserSession();
+            setName(live.name || s.name || '');
+            setEmail(live.email || s.email || '');
+            setPhone(live.phone || s.phone || '');
+            setCity(live.city || s.city || 'Colombia');
+          }
+        }
+
+        const savedEmoji = localStorage.getItem('elganador_client_avatar_emoji');
+        if (savedEmoji && IPHONE_AVATARS.includes(savedEmoji)) {
+          setAvatarEmoji(savedEmoji);
+        }
+      } catch (err) {
+        console.warn('Error al leer perfil:', err);
+      } finally {
+        if (active) {
+          setAuthChecked(true);
+          setIsLoaded(true);
+        }
       }
-    } catch (err) {
-      console.warn('Error al leer perfil de localStorage:', err);
-    } finally {
-      setIsLoaded(true);
-    }
+    };
+    void init();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  // 2. Auto-guardado en localStorage ante cualquier cambio
+  // 2. Auto-guardado en localStorage SOLO cuando el usuario tiene sesión real
   useEffect(() => {
-    if (!isLoaded) return;
+    if (!isLoaded || !session.loggedIn || !email) return;
     try {
       const profile = {
         name,
@@ -81,12 +105,12 @@ export default function PerfilClientePage() {
       localStorage.setItem('elganador_client_avatar_emoji', avatarEmoji);
       localStorage.setItem(
         'elganador_session',
-        JSON.stringify({ loggedIn: true, role: 'buyer', name, email, phone, city })
+        JSON.stringify({ loggedIn: true, role: session.role || 'buyer', name, email, phone, city })
       );
     } catch (err) {
       console.warn('Error al guardar perfil en localStorage:', err);
     }
-  }, [name, email, phone, city, avatarEmoji, defaultPayment, notifyWhatsapp, notifyLiveDraws, isLoaded]);
+  }, [name, email, phone, city, avatarEmoji, defaultPayment, notifyWhatsapp, notifyLiveDraws, isLoaded, session.loggedIn, session.role]);
 
   const handleSelectEmoji = (emoji: string) => {
     setAvatarEmoji(emoji);
@@ -147,6 +171,206 @@ export default function PerfilClientePage() {
   const subtextColor = isDark ? '#94a3b8' : '#64748b';
   const inputBg = isDark ? '#1a2230' : '#f8fafc';
   const inputBorder = isDark ? 'rgba(255, 255, 255, 0.16)' : '#cbd5e1';
+
+  if (authChecked && !session.loggedIn) {
+    return (
+      <div
+        className="app-shell"
+        style={{
+          minHeight: '100vh',
+          backgroundColor: isDark ? '#080c14' : '#f8fafc',
+          color: textColor,
+          paddingBottom: 'calc(120px + env(safe-area-inset-bottom, 20px))',
+        }}
+      >
+        <header
+          className="app-topbar"
+          style={{
+            position: 'sticky',
+            top: 0,
+            zIndex: 100,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            padding: 'calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px 16px',
+            backgroundColor: isDark ? '#000000' : '#ffffff',
+            borderBottom: `1px solid ${cardBorder}`,
+            width: '100%',
+            boxSizing: 'border-box',
+          }}
+        >
+          <Link
+            aria-label="Volver al Marketplace"
+            href="/"
+            style={{
+              width: '38px',
+              height: '38px',
+              borderRadius: '50%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: isDark ? 'rgba(255, 255, 255, 0.08)' : '#f1f5f9',
+              color: textColor,
+              textDecoration: 'none',
+              fontSize: '18px',
+              fontWeight: 700,
+              border: `1px solid ${inputBorder}`,
+              flexShrink: 0,
+            }}
+          >
+            ←
+          </Link>
+          <h1 style={{ fontSize: '17px', fontWeight: 900, margin: 0, color: textColor }}>
+            Mi Perfil &amp; Cuenta
+          </h1>
+        </header>
+
+        <main style={{ maxWidth: '460px', margin: '24px auto', padding: '0 16px' }}>
+          <section
+            style={{
+              background: cardBg,
+              border: `1px solid ${cardBorder}`,
+              borderRadius: '20px',
+              padding: '26px 20px',
+              textAlign: 'center',
+              boxShadow: isDark ? '0 10px 30px rgba(0,0,0,0.45)' : '0 8px 24px rgba(15,23,42,0.06)',
+            }}
+          >
+            <img
+              src="/app-icon-192.png"
+              alt="El Ganador"
+              width={62}
+              height={62}
+              style={{ borderRadius: '16px', marginBottom: '12px' }}
+            />
+            <h2 style={{ margin: '0 0 8px', fontSize: '20px', fontWeight: 900, color: textColor }}>
+              Bienvenido a EL GANADOR
+            </h2>
+            <p style={{ margin: '0 0 20px', fontSize: '13.5px', lineHeight: 1.5, color: subtextColor }}>
+              Inicia sesión o crea tu cuenta gratis para comprar boletas, recibir tus comprobantes de Wompi y guardar tus premios ganados.
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  savePostLoginReturn('/perfil');
+                  window.location.href = '/api/auth/google/start?role=customer';
+                }}
+                style={{
+                  width: '100%',
+                  padding: '13px 16px',
+                  borderRadius: '12px',
+                  border: '1px solid #cbd5e1',
+                  background: '#ffffff',
+                  color: '#0f172a',
+                  fontSize: '14px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                Continuar con Google
+              </button>
+
+              <Link
+                href="/ingreso?mode=register&role=customer&next=%2Fperfil"
+                onClick={() => savePostLoginReturn('/perfil')}
+                style={{
+                  display: 'block',
+                  padding: '13px 16px',
+                  borderRadius: '12px',
+                  background: '#007AFF',
+                  color: '#ffffff',
+                  fontSize: '14px',
+                  fontWeight: 800,
+                  textDecoration: 'none',
+                }}
+              >
+                Crear cuenta de Cliente
+              </Link>
+
+              <Link
+                href="/ingreso?mode=login&role=customer&next=%2Fperfil"
+                onClick={() => savePostLoginReturn('/perfil')}
+                style={{
+                  display: 'block',
+                  padding: '11px 16px',
+                  borderRadius: '12px',
+                  border: `1px solid ${inputBorder}`,
+                  background: 'transparent',
+                  color: textColor,
+                  fontSize: '13.5px',
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                }}
+              >
+                Ya tengo cuenta · Iniciar sesión
+              </Link>
+
+              <Link
+                href="/ingreso?mode=login&role=business"
+                style={{
+                  display: 'block',
+                  marginTop: '6px',
+                  padding: '11px 16px',
+                  borderRadius: '12px',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  background: isDark ? 'rgba(56, 189, 248, 0.12)' : '#f0f9ff',
+                  color: isDark ? '#38bdf8' : '#0369a1',
+                  fontSize: '13px',
+                  fontWeight: 800,
+                  textDecoration: 'none',
+                }}
+              >
+                💼 Soy Empresa · Ingresar al Portal Empresarial
+              </Link>
+            </div>
+          </section>
+
+          <section
+            style={{
+              marginTop: '14px',
+              background: cardBg,
+              border: `1px solid ${cardBorder}`,
+              borderRadius: '16px',
+              padding: '14px 16px',
+            }}
+          >
+            <div style={{ fontSize: '12.5px', fontWeight: 800, color: subtextColor, marginBottom: '10px' }}>
+              Apariencia de la App
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
+              {([
+                { key: 'system', label: '📱 Auto' },
+                { key: 'light', label: '☀️ Claro' },
+                { key: 'dark', label: '🌙 Oscuro' },
+              ] as const).map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setThemePreference(opt.key)}
+                  style={{
+                    padding: '9px 6px',
+                    borderRadius: '10px',
+                    border: themePreference === opt.key ? '1.5px solid #007AFF' : `1px solid ${inputBorder}`,
+                    background: themePreference === opt.key ? (isDark ? 'rgba(0,122,255,0.22)' : '#e0f2fe') : inputBg,
+                    color: textColor,
+                    fontSize: '12.5px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </section>
+        </main>
+
+        <BottomNav currentTab="perfil" />
+      </div>
+    );
+  }
 
   return (
     <div

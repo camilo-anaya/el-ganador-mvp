@@ -7,10 +7,16 @@ import DesktopScrollStrip from '@/components/DesktopScrollStrip';
 import DesktopSidebar from '@/components/DesktopSidebar';
 import BottomNav from '@/components/BottomNav';
 import SponsorCarousel, { type SponsorAdItem } from '@/components/SponsorCarousel';
+import AuthGateModal from '@/components/AuthGateModal';
 import { useRealtimeFeed } from '@/hooks/useRealtimeFeed';
 import { shareRaffleLink } from '@/lib/nativeActions';
 import { useTheme } from '@/context/ThemeContext';
 import { loadWompiWidgetScript } from '@/lib/loadWompi';
+import {
+  fetchActiveSession,
+  readClientSessionSync,
+  type ActiveClientSession,
+} from '@/lib/clientAuth';
 import {
   loadCustomStories,
   saveCustomStory,
@@ -896,34 +902,71 @@ export default function CompactWhiteMarketplacePage() {
   };
 
   // Estados de Compra de Boletas y Pasarela Wompi Colombia
+  const [activeSession, setActiveSession] = useState<ActiveClientSession>(() => readClientSessionSync());
+  const [authGate, setAuthGate] = useState<{
+    open: boolean;
+    title: string;
+    subtitle: string;
+    returnPath: string;
+  }>({ open: false, title: '', subtitle: '', returnPath: '/' });
   const [ticketModalRaffle, setTicketModalRaffle] = useState<CompactRaffleItem | null>(null);
   const [ticketCount, setTicketCount] = useState<number>(1);
-  const [buyerName, setBuyerName] = useState<string>('Carlos Martínez');
-  const [buyerEmail, setBuyerEmail] = useState<string>('carlos@elganador.co');
-  const [buyerPhone, setBuyerPhone] = useState<string>('+57 300 123 4567');
+  const [buyerName, setBuyerName] = useState<string>('');
+  const [buyerEmail, setBuyerEmail] = useState<string>('');
+  const [buyerPhone, setBuyerPhone] = useState<string>('');
   const [isProcessingWompi, setIsProcessingWompi] = useState<boolean>(false);
   const [purchaseSuccessData, setPurchaseSuccessData] = useState<{ ticketId: string; totalCop: string; numbers: string[]; hash: string } | null>(null);
   const [assignedNumbers, setAssignedNumbers] = useState<string[]>([]);
   const [modalSoldNumbers, setModalSoldNumbers] = useState<number[]>([3, 7, 14, 28, 45, 62, 88, 91]);
 
-  const handleOpenTicketModal = (raffle: CompactRaffleItem) => {
+  useEffect(() => {
+    let active = true;
+    const syncSession = async () => {
+      const s = await fetchActiveSession();
+      if (!active) return;
+      setActiveSession(s);
+      if (s.loggedIn) {
+        if (s.name) setBuyerName(s.name);
+        if (s.email) setBuyerEmail(s.email);
+        if (s.phone) setBuyerPhone(s.phone);
+      }
+    };
+    void syncSession();
+    const onStorage = () => {
+      const s = readClientSessionSync();
+      setActiveSession(s);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      active = false;
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const openTicketModalForSession = useCallback((raffle: CompactRaffleItem, session: ActiveClientSession) => {
     setTicketModalRaffle(raffle);
     const grid = raffle.ballotGrid || 100;
     const pad = grid <= 100 ? 2 : grid <= 999 ? 3 : 4;
     setTicketCount(1);
     setAssignedNumbers([String(1).padStart(pad, '0')]);
     setPurchaseSuccessData(null);
+    if (session.name) setBuyerName(session.name);
+    if (session.email) setBuyerEmail(session.email);
+    if (session.phone) setBuyerPhone(session.phone);
+  }, []);
 
-    // Cargar datos de la sesión del usuario si existen
-    try {
-      const stored = localStorage.getItem('elganador_session');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed?.name && !buyerName) setBuyerName(parsed.name);
-        if (parsed?.email && !buyerEmail) setBuyerEmail(parsed.email);
-        if (parsed?.phone && !buyerPhone) setBuyerPhone(parsed.phone);
-      }
-    } catch {}
+  const handleOpenTicketModal = (raffle: CompactRaffleItem) => {
+    const liveSession = activeSession.loggedIn ? activeSession : readClientSessionSync();
+    if (!liveSession.loggedIn) {
+      setAuthGate({
+        open: true,
+        title: 'Inicia sesión para comprar tu boleta',
+        subtitle: `Regístrate o entra en 2 segundos para participar en "${raffle.title}", sellar tus números con SHA-256 y recibir tu comprobante oficial de Wompi.`,
+        returnPath: `/?comprar=${encodeURIComponent(raffle.id)}`,
+      });
+      return;
+    }
+    openTicketModalForSession(raffle, liveSession);
   };
 
   const handleToggleBallotNumber = (numStr: string) => {
@@ -1143,6 +1186,31 @@ export default function CompactWhiteMarketplacePage() {
       const search = window.location.search;
       if (!search) return;
       const params = new URLSearchParams(search);
+      const buyId = params.get('comprar');
+      if (buyId) {
+        const session = await fetchActiveSession();
+        if (isMounted && session.loggedIn) {
+          setActiveSession(session);
+          const allAvailableBuy = [
+            ...customRaffles,
+            ...(feed?.raffles ?? []),
+            ...RAFFLES_CATALOG,
+          ];
+          const buyMatch = allAvailableBuy.find(
+            (r: any) => String(r.id || '').toLowerCase() === buyId.trim().toLowerCase()
+          );
+          if (buyMatch) {
+            openTicketModalForSession(buyMatch, session);
+            try {
+              const cleanUrl = new URL(window.location.href);
+              cleanUrl.searchParams.delete('comprar');
+              window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search);
+            } catch {}
+            return;
+          }
+        }
+      }
+
       const targetId = params.get('sorteo') || params.get('raffleId') || params.get('rifa');
       if (!targetId) return;
 
@@ -1799,33 +1867,57 @@ export default function CompactWhiteMarketplacePage() {
               </Link>
             </nav>
 
-            {/* Botón Cerrar Sesión en el menú móvil */}
+            {/* Botón Iniciar Sesión o Cerrar Sesión en el menú móvil */}
             <div style={{ marginTop: 'auto', paddingTop: '14px', borderTop: theme === 'dark' ? '1px solid #222' : '1px solid #e2e8f0' }}>
-              <button
-                type="button"
-                className="mobile-menu-logout-btn"
-                onClick={() => {
-                  setShowMobileMenu(false);
-                  void performLogout();
-                }}
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
-                  padding: '11px 14px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(239, 68, 68, 0.45)',
-                  background: theme === 'dark' ? 'rgba(239, 68, 68, 0.14)' : '#fef2f2',
-                  color: '#ef4444',
-                  fontWeight: 800,
-                  fontSize: '0.9rem',
-                  cursor: 'pointer',
-                }}
-              >
-                <span>🚪</span> Cerrar Sesión
-              </button>
+              {activeSession.loggedIn ? (
+                <button
+                  type="button"
+                  className="mobile-menu-logout-btn"
+                  onClick={() => {
+                    setShowMobileMenu(false);
+                    void performLogout();
+                  }}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    padding: '11px 14px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(239, 68, 68, 0.45)',
+                    background: theme === 'dark' ? 'rgba(239, 68, 68, 0.14)' : '#fef2f2',
+                    color: '#ef4444',
+                    fontWeight: 800,
+                    fontSize: '0.9rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span>🚪</span> Cerrar Sesión
+                </button>
+              ) : (
+                <Link
+                  href="/ingreso?mode=login&role=customer"
+                  onClick={() => setShowMobileMenu(false)}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    padding: '11px 14px',
+                    borderRadius: '10px',
+                    background: '#007AFF',
+                    color: '#ffffff',
+                    fontWeight: 800,
+                    fontSize: '0.9rem',
+                    textDecoration: 'none',
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  <span>🔐</span> Iniciar Sesión / Registrarme
+                </Link>
+              )}
             </div>
           </div>
         </div>
@@ -3911,6 +4003,13 @@ export default function CompactWhiteMarketplacePage() {
           </div>
         </div>
       )}
+      <AuthGateModal
+        open={authGate.open}
+        title={authGate.title}
+        subtitle={authGate.subtitle}
+        returnPath={authGate.returnPath}
+        onClose={() => setAuthGate((prev) => ({ ...prev, open: false }))}
+      />
     </div>
   );
 }

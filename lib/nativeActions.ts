@@ -13,30 +13,35 @@ export interface UserSession {
 export function getUserSession(): UserSession {
   if (typeof window === 'undefined') {
     return {
-      loggedIn: true,
+      loggedIn: false,
       role: 'buyer',
-      name: 'Carlos Pérez',
-      email: 'carlos@elganador.co',
-      phone: '+57 300 456 7890',
-      city: 'Barranquilla, Atlántico',
+      name: '',
+      email: '',
+      phone: '',
+      city: '',
     };
   }
   const role = (localStorage.getItem('elganador_role') as UserRole) || 'buyer';
   const saved = localStorage.getItem('elganador_session');
   if (saved) {
     try {
-      return JSON.parse(saved);
+      const parsed = JSON.parse(saved);
+      const explicitFlag = localStorage.getItem('elganador_logged_in') === 'true';
+      const email = String(parsed?.email || '').trim().toLowerCase();
+      if (parsed?.loggedIn === true && email && (explicitFlag || email !== 'carlos@elganador.co')) {
+        return parsed;
+      }
     } catch {
       // Fallback limpio
     }
   }
   return {
-    loggedIn: true,
+    loggedIn: false,
     role,
-    name: role === 'business' ? 'Motos Caribe Oficial' : 'Carlos Pérez',
-    email: role === 'business' ? 'gerencia@motoscaribe.co' : 'carlos@elganador.co',
-    phone: '+57 300 456 7890',
-    city: 'Barranquilla, Atlántico',
+    name: '',
+    email: '',
+    phone: '',
+    city: '',
   };
 }
 
