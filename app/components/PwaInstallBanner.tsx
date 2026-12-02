@@ -19,18 +19,24 @@ export default function PwaInstallBanner() {
   const [isIos, setIsIos] = useState(false);
   const [isAndroid, setIsAndroid] = useState(false);
   const [isInAppBrowser, setIsInAppBrowser] = useState(false);
-  const [isStandalone, setIsStandalone] = useState(false);
-  const [showManualHint, setShowManualHint] = useState(false);
+  const [isInstalled, setIsInstalled] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const isApp =
+    // 1. Si ya está corriendo como app instalada (standalone) o marcada instalada, nunca mostrar
+    const isStandaloneMode =
       window.matchMedia("(display-mode: standalone)").matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
 
-    if (isApp) {
-      setIsStandalone(true);
+    const markedInstalled = localStorage.getItem("elganador_pwa_installed") === "1";
+
+    if (isStandaloneMode) {
+      try {
+        localStorage.setItem("elganador_pwa_installed", "1");
+      } catch {}
+      setIsInstalled(true);
+      setShowBanner(false);
       return;
     }
 
@@ -49,6 +55,7 @@ export default function PwaInstallBanner() {
 
     let promptCaptured = false;
 
+    // Si el navegador dispara beforeinstallprompt, confirma que la app NO está instalada actualmente
     if (window.__elganadorDeferredInstallPrompt) {
       promptCaptured = true;
       setDeferredPrompt(window.__elganadorDeferredInstallPrompt);
@@ -58,10 +65,13 @@ export default function PwaInstallBanner() {
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
       promptCaptured = true;
+      try {
+        localStorage.removeItem("elganador_pwa_installed");
+      } catch {}
       const evt = e as BeforeInstallPromptEvent;
       window.__elganadorDeferredInstallPrompt = evt;
       setDeferredPrompt(evt);
-      setShowManualHint(false);
+      setIsInstalled(false);
       if (!recentlyDismissed) {
         setShowBanner(true);
       }
@@ -71,38 +81,20 @@ export default function PwaInstallBanner() {
       window.__elganadorDeferredInstallPrompt = null;
       setDeferredPrompt(null);
       setShowBanner(false);
-      setIsStandalone(true);
-    };
-
-    const handleManualTrigger = async () => {
-      const promptEvt = window.__elganadorDeferredInstallPrompt;
-      if (promptEvt) {
-        try {
-          await promptEvt.prompt();
-          const choice = await promptEvt.userChoice;
-          if (choice.outcome === "accepted") {
-            setShowBanner(false);
-          }
-          window.__elganadorDeferredInstallPrompt = null;
-          setDeferredPrompt(null);
-          return;
-        } catch (err) {
-          console.error("Error al disparar instalación PWA:", err);
-        }
-      }
-      setShowManualHint(true);
-      setShowBanner(true);
+      setIsInstalled(true);
+      try {
+        localStorage.setItem("elganador_pwa_installed", "1");
+      } catch {}
     };
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
     window.addEventListener("appinstalled", handleAppInstalled);
-    window.addEventListener("elganador:open-install", handleManualTrigger);
 
+    // Si ya fue marcada como instalada, no mostrar fallback manual
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
-    if (!recentlyDismissed && (iosDevice || androidDevice)) {
+    if (!markedInstalled && !recentlyDismissed && (iosDevice || androidDevice)) {
       fallbackTimer = setTimeout(() => {
         if (!promptCaptured) {
-          setShowManualHint(true);
           setShowBanner(true);
         }
       }, iosDevice ? 2500 : 3500);
@@ -111,28 +103,27 @@ export default function PwaInstallBanner() {
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
       window.removeEventListener("appinstalled", handleAppInstalled);
-      window.removeEventListener("elganador:open-install", handleManualTrigger);
       if (fallbackTimer) clearTimeout(fallbackTimer);
     };
   }, []);
 
   const handleInstallClick = async () => {
     const promptEvt = deferredPrompt || window.__elganadorDeferredInstallPrompt;
-    if (!promptEvt) {
-      setShowManualHint(true);
-      return;
-    }
+    if (!promptEvt) return;
     try {
       await promptEvt.prompt();
       const choice = await promptEvt.userChoice;
       if (choice.outcome === "accepted") {
         setShowBanner(false);
+        setIsInstalled(true);
+        try {
+          localStorage.setItem("elganador_pwa_installed", "1");
+        } catch {}
       }
       window.__elganadorDeferredInstallPrompt = null;
       setDeferredPrompt(null);
     } catch (e) {
       console.error("Error al disparar instalación PWA:", e);
-      setShowManualHint(true);
     }
   };
 
@@ -143,7 +134,7 @@ export default function PwaInstallBanner() {
     } catch {}
   };
 
-  if (isStandalone || !showBanner) return null;
+  if (isInstalled || !showBanner) return null;
 
   return (
     <div
@@ -210,7 +201,7 @@ export default function PwaInstallBanner() {
             <span>Instala la app oficial en tu Android en 1 toque.</span>
           ) : isInAppBrowser ? (
             <span>Abre este enlace en <strong>Google Chrome</strong> (menú <strong>⋮</strong> → <strong>Abrir en Chrome</strong>) para instalarla.</span>
-          ) : isAndroid || showManualHint ? (
+          ) : isAndroid ? (
             <span>En Chrome toca el menú <strong>⋮</strong> arriba a la derecha y elige <strong>«Instalar aplicación»</strong>.</span>
           ) : (
             <span>Accede a tus boletas y sorteos en vivo en 1 toque.</span>

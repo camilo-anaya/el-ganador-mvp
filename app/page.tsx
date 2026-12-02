@@ -1785,32 +1785,6 @@ export default function CompactWhiteMarketplacePage() {
               <Link href="/certificado-matematico" onClick={() => setShowMobileMenu(false)} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '10px', textDecoration: 'none', color: 'inherit', fontWeight: 600 }}>
                 <span>📐</span> Cálculo Matemático
               </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowMobileMenu(false);
-                  if (typeof window !== 'undefined') {
-                    window.dispatchEvent(new Event('elganador:open-install'));
-                  }
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                  padding: '10px 12px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(2, 132, 199, 0.45)',
-                  background: theme === 'dark' ? 'rgba(2, 132, 199, 0.16)' : '#f0f9ff',
-                  color: '#0284c7',
-                  fontWeight: 800,
-                  fontSize: '0.9rem',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  width: '100%',
-                }}
-              >
-                <span>📲</span> Instalar App en Celular
-              </button>
             </nav>
 
             {/* Botón Cerrar Sesión en el menú móvil */}
