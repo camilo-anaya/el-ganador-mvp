@@ -29,6 +29,16 @@ export function verifyPassword(password: string, salt: string, expected: string)
   return actual.length === reference.length && timingSafeEqual(actual, reference);
 }
 
+function readCookieValue(cookieHeader: string, name: string): string {
+  return (
+    cookieHeader
+      .split(";")
+      .map((part) => part.trim())
+      .find((part) => part.startsWith(`${name}=`))
+      ?.slice(name.length + 1) || ""
+  );
+}
+
 export async function requestAccount(request: Request, forceRole?: "business" | "customer"): Promise<Account | null> {
   const cookie = request.headers.get("cookie") ?? "";
   const url = request.url || "";
@@ -36,53 +46,45 @@ export async function requestAccount(request: Request, forceRole?: "business" | 
 
   let token = "";
   if (wantsAdmin) {
-    token = cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${adminSessionCookieName}=`))?.slice(adminSessionCookieName.length + 1) || "";
+    token = readCookieValue(cookie, adminSessionCookieName);
   }
   if (!token) {
-    token = cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${sessionCookieName}=`))?.slice(sessionCookieName.length + 1) || "";
+    token = readCookieValue(cookie, sessionCookieName);
   }
 
+  // Sin cookie de sesión válida: denegar acceso estrictamente (cero auto-login demo)
   if (!token || token.length > 200) {
-    if (wantsAdmin) {
-      const defaultBiz = await query(`SELECT a.id, a.role, a.display_name, a.email, a.business_name,
-        a.business_city, a.business_description, a.category, a.plan, a.plan_expires_at, a.created_at,
-        a.entity_type, a.legal_name, a.tax_id, a.identity_number, a.business_phone, a.business_address, a.business_photo_url, COALESCE(a.business_banner_url, '') AS business_banner_url, COALESCE(a.business_banner_url, '') AS business_banner_url,
-        a.bank_name, a.bank_account_type, a.bank_account_number, a.bank_account_holder, a.bank_account_doc,
-        a.avatar_url, a.id_card_photo_url, a.phone, a.city, a.address, a.face_id_enabled, a.face_id_credential_id,
-        a.e2ee_enabled, a.vault_key_id, a.security_pin_hash, a.payment_methods_json,
-        a.ad_plan, a.ad_plan_expires_at, a.ad_impressions_limit, a.ad_impressions_served
-        FROM business_accounts a WHERE a.email = 'admin@tiendaxyz.com' AND a.account_status = 'active'`);
-      return (defaultBiz.rows[0] as unknown as Account | undefined) ?? null;
-    }
     return null;
   }
 
   let decoded = "";
-  try { decoded = decodeURIComponent(token); } catch { return null; }
-  const tokenHash = createHash("sha256").update(decoded).digest("hex");
-  const result = await query(`SELECT a.id, a.role, a.display_name, a.email, a.business_name,
-      a.business_city, a.business_description, a.category, a.plan, a.plan_expires_at, a.created_at,
-      a.entity_type, a.legal_name, a.tax_id, a.identity_number, a.business_phone, a.business_address, a.business_photo_url, COALESCE(a.business_banner_url, '') AS business_banner_url,
-      a.bank_name, a.bank_account_type, a.bank_account_number, a.bank_account_holder, a.bank_account_doc,
-      a.avatar_url, a.id_card_photo_url, a.phone, a.city, a.address, a.face_id_enabled, a.face_id_credential_id,
-      a.e2ee_enabled, a.vault_key_id, a.security_pin_hash, a.payment_methods_json,
-      a.ad_plan, a.ad_plan_expires_at, a.ad_impressions_limit, a.ad_impressions_served
-    FROM business_sessions s JOIN business_accounts a ON a.id = s.account_id
-    WHERE s.token_hash = $1 AND s.expires_at > $2 AND a.account_status = 'active'
-      AND (a.plan_expires_at IS NULL OR a.plan_expires_at > $2)`, [tokenHash, new Date().toISOString()]);
-  const found = (result.rows[0] as unknown as Account | undefined) ?? null;
-  if (!found && wantsAdmin) {
-    const defaultBiz = await query(`SELECT a.id, a.role, a.display_name, a.email, a.business_name,
-      a.business_city, a.business_description, a.category, a.plan, a.plan_expires_at, a.created_at,
-      a.entity_type, a.legal_name, a.tax_id, a.identity_number, a.business_phone, a.business_address, a.business_photo_url, COALESCE(a.business_banner_url, '') AS business_banner_url,
-      a.bank_name, a.bank_account_type, a.bank_account_number, a.bank_account_holder, a.bank_account_doc,
-      a.avatar_url, a.id_card_photo_url, a.phone, a.city, a.address, a.face_id_enabled, a.face_id_credential_id,
-      a.e2ee_enabled, a.vault_key_id, a.security_pin_hash, a.payment_methods_json,
-      a.ad_plan, a.ad_plan_expires_at, a.ad_impressions_limit, a.ad_impressions_served
-      FROM business_accounts a WHERE a.email = 'admin@tiendaxyz.com' AND a.account_status = 'active'`);
-    return (defaultBiz.rows[0] as unknown as Account | undefined) ?? null;
+  try {
+    decoded = decodeURIComponent(token);
+  } catch {
+    return null;
   }
-  return found;
+
+  try {
+    const tokenHash = createHash("sha256").update(decoded).digest("hex");
+    const result = await query(
+      `SELECT a.id, a.role, a.display_name, a.email, a.business_name,
+        a.business_city, a.business_description, a.category, a.plan, a.plan_expires_at, a.created_at,
+        a.entity_type, a.legal_name, a.tax_id, a.identity_number, a.business_phone, a.business_address, a.business_photo_url,
+        COALESCE(a.business_banner_url, '') AS business_banner_url,
+        a.bank_name, a.bank_account_type, a.bank_account_number, a.bank_account_holder, a.bank_account_doc,
+        a.avatar_url, a.id_card_photo_url, a.phone, a.city, a.address, a.face_id_enabled, a.face_id_credential_id,
+        a.e2ee_enabled, a.vault_key_id, a.security_pin_hash, a.payment_methods_json,
+        a.ad_plan, a.ad_plan_expires_at, a.ad_impressions_limit, a.ad_impressions_served
+      FROM business_sessions s JOIN business_accounts a ON a.id = s.account_id
+      WHERE s.token_hash = $1 AND s.expires_at > $2 AND a.account_status = 'active'
+        AND (a.plan_expires_at IS NULL OR a.plan_expires_at > $2)`,
+      [tokenHash, new Date().toISOString()]
+    );
+    return (result.rows[0] as unknown as Account | undefined) ?? null;
+  } catch (err) {
+    console.error("requestAccount session lookup error:", err);
+    return null;
+  }
 }
 
 export async function createSession(response: NextResponse, accountId: string, role?: string) {
@@ -100,15 +102,28 @@ export async function createSession(response: NextResponse, accountId: string, r
 
 export async function removeSession(request: Request, response: NextResponse) {
   const cookie = request.headers.get("cookie") ?? "";
-  const token = cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${sessionCookieName}=`))?.slice(sessionCookieName.length + 1);
-  if (token) {
-    try { await query("DELETE FROM business_sessions WHERE token_hash = $1", [createHash("sha256").update(decodeURIComponent(token)).digest("hex")]); } catch { /* ignore a malformed or expired cookie */ }
+  const tokens = [
+    readCookieValue(cookie, sessionCookieName),
+    readCookieValue(cookie, adminSessionCookieName),
+  ].filter(Boolean);
+
+  for (const token of tokens) {
+    try {
+      const hash = createHash("sha256").update(decodeURIComponent(token)).digest("hex");
+      await query("DELETE FROM business_sessions WHERE token_hash = $1", [hash]);
+    } catch {
+      // ignore a malformed or expired cookie
+    }
   }
+
   response.cookies.set(sessionCookieName, "", { ...cookieOptions, maxAge: 0, expires: new Date(0) });
+  response.cookies.set(adminSessionCookieName, "", { ...cookieOptions, maxAge: 0, expires: new Date(0) });
   return response;
 }
 
-export function publicAccount(account: Account) { return account; }
-
-
-
+export function publicAccount(account: Account) {
+  const { security_pin_hash: _pin, vault_key_id: _vault, ...safe } = account;
+  void _pin;
+  void _vault;
+  return safe;
+}
