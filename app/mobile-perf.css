@@ -95,6 +95,14 @@ a,
     background: #121212 !important;
   }
 
+  /* Garantizar que la isla flotante quede centrada, visible y 100% clickeable en Android */
+  .floating-island-nav {
+    z-index: 1500 !important;
+    transform: translate3d(-50%, 0, 0) !important;
+    -webkit-transform: translate3d(-50%, 0, 0) !important;
+    pointer-events: auto !important;
+  }
+
   /* 3. Alivianar sombras y filtros drop-shadow pesados durante el scroll */
   .compact-raffle-card {
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important;

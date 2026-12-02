@@ -393,7 +393,7 @@ export default function TodosLosSorteosPage() {
       )}
 
       {/* Barra de navegación inferior móvil flotante */}
-      <BottomNav currentTab="explorar" />
+      <BottomNav />
     </div>
   );
 }

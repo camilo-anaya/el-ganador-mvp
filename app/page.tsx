@@ -1223,10 +1223,22 @@ export default function CompactWhiteMarketplacePage() {
   const manualRefresh = useCallback(() => {
     setSelectedCategory('all');
     setActiveStory(null);
+    setActiveStoryIndex(null);
+    setSelectedRaffleDetail(null);
+    setAllRafflesModal(null);
+    setSelectedVitrinaAd(null);
+    setTicketModalRaffle(null);
+    setShareModalItem(null);
+    setShowMobileMenu(false);
+    setShowNotifDropdown(false);
     if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (document.documentElement) document.documentElement.scrollTop = 0;
+        if (document.body) document.body.scrollTop = 0;
+      });
     }
-    refreshNow(true);
+    refreshNow(false);
   }, [refreshNow]);
 
   const liveRoomsList = feed?.liveRooms ?? LIVE_MINI_ROOMS;

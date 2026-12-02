@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { readSurface } from '@/lib/auth-role';
 import { triggerHapticSelection } from '@/lib/native-haptics';
 
@@ -160,12 +160,22 @@ function NavProfileIcon({ active }: { active: boolean }) {
 
 export default function BottomNav({ currentTab: propTab, onExploreClick }: BottomNavProps = {}) {
   const pathname = usePathname();
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<string>('explorar');
   const [isBusiness, setIsBusiness] = useState<boolean>(false);
 
   useEffect(() => {
     setIsBusiness(readSurface() === 'business');
   }, []);
+
+  // Precargar "/" cuando estamos en otras rutas para que el botón Inicio sea instantáneo en Android
+  useEffect(() => {
+    if (pathname && pathname !== '/') {
+      try {
+        router.prefetch('/');
+      } catch {}
+    }
+  }, [pathname, router]);
 
   // Sincronizar automáticamente la pestaña activa con la ruta actual
   useEffect(() => {
@@ -183,11 +193,13 @@ export default function BottomNav({ currentTab: propTab, onExploreClick }: Botto
       setActiveTab('boletas');
     } else if (pathname.startsWith('/perfil') || pathname.startsWith('/empresario')) {
       setActiveTab('perfil');
+    } else {
+      setActiveTab('');
     }
   }, [pathname, propTab]);
 
   const navItems = [
-    { id: 'explorar', renderIcon: (active: boolean) => <NavHomeIcon active={active} />, href: '/', label: 'Explorar' },
+    { id: 'explorar', renderIcon: (active: boolean) => <NavHomeIcon active={active} />, href: '/', label: 'Inicio' },
     { id: 'favoritos', renderIcon: (active: boolean) => <NavHeartIcon active={active} />, href: '/favoritos', label: 'Favoritos' },
     { id: 'envivo', renderIcon: (active: boolean) => <NavLiveIcon active={active} />, href: '/sorteo-en-vivo', label: 'En Vivo' },
     { id: 'boletas', renderIcon: (active: boolean) => <NavTicketIcon active={active} />, href: '/mis-boletas', label: 'Boletas' },
@@ -199,6 +211,33 @@ export default function BottomNav({ currentTab: propTab, onExploreClick }: Botto
     },
   ];
 
+  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, item: (typeof navItems)[number]) => {
+    triggerHapticSelection();
+    setActiveTab(item.id);
+
+    if (item.id === 'explorar') {
+      e.preventDefault();
+      if (pathname === '/') {
+        if (onExploreClick) {
+          onExploreClick();
+        } else if (typeof window !== 'undefined') {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        return;
+      }
+
+      // Navegación garantizada hacia Inicio ("/") desde cualquier subpágina
+      router.push('/');
+      if (typeof window !== 'undefined') {
+        window.setTimeout(() => {
+          if (window.location.pathname !== '/') {
+            window.location.assign('/');
+          }
+        }, 450);
+      }
+    }
+  };
+
   return (
     <nav
       className="floating-island-nav"
@@ -207,22 +246,21 @@ export default function BottomNav({ currentTab: propTab, onExploreClick }: Botto
         position: 'fixed',
         bottom: 'calc(10px + env(safe-area-inset-bottom, 0px))',
         left: '50%',
-        transform: 'translateX(-50%)',
+        transform: 'translate3d(-50%, 0, 0)',
         width: '90%',
         maxWidth: '400px',
         height: '64px',
-        backgroundColor: 'rgba(18, 18, 20, 0.92)',
-        backdropFilter: 'blur(20px)',
-        WebkitBackdropFilter: 'blur(20px)',
+        backgroundColor: 'rgba(18, 18, 20, 0.94)',
         borderRadius: '999px',
         border: '1px solid rgba(255, 255, 255, 0.16)',
         display: 'flex',
         justifyContent: 'space-around',
         alignItems: 'center',
-        zIndex: 999,
-        boxShadow: '0 16px 36px rgba(0, 0, 0, 0.65)',
+        zIndex: 1500,
+        boxShadow: '0 14px 30px rgba(0, 0, 0, 0.58)',
         padding: '0 6px',
         boxSizing: 'border-box',
+        pointerEvents: 'auto',
       }}
     >
       {navItems.map((item) => {
@@ -231,15 +269,10 @@ export default function BottomNav({ currentTab: propTab, onExploreClick }: Botto
           <Link
             key={item.id}
             href={item.href}
+            prefetch={true}
             aria-label={item.label}
-            onClick={(e) => {
-              triggerHapticSelection();
-              setActiveTab(item.id);
-              if (item.id === 'explorar' && onExploreClick && pathname === '/') {
-                e.preventDefault();
-                onExploreClick();
-              }
-            }}
+            title={item.label}
+            onClick={(e) => handleNavClick(e, item)}
             style={{
               position: 'relative',
               width: '50px',
@@ -256,12 +289,15 @@ export default function BottomNav({ currentTab: propTab, onExploreClick }: Botto
               transform: isActive ? 'scale(1.06)' : 'scale(1)',
               userSelect: 'none',
               WebkitTapHighlightColor: 'transparent',
+              touchAction: 'manipulation',
               flexShrink: 0,
               padding: 0,
               margin: 0,
             }}
           >
-            {item.renderIcon(isActive)}
+            <span style={{ pointerEvents: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+              {item.renderIcon(isActive)}
+            </span>
 
             {/* Micro-LED activo en Azul Eléctrico (#38bdf8) / Rojo (#ff3b30) para En Vivo */}
             {isActive && (
@@ -274,6 +310,7 @@ export default function BottomNav({ currentTab: propTab, onExploreClick }: Botto
                   borderRadius: '50%',
                   backgroundColor: item.id === 'envivo' ? '#ff3b30' : '#38bdf8',
                   boxShadow: item.id === 'envivo' ? '0 0 8px #ff3b30' : '0 0 8px #38bdf8',
+                  pointerEvents: 'none',
                 }}
               />
             )}
