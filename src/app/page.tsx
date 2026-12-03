@@ -1040,6 +1040,7 @@ export default function CompactWhiteMarketplacePage() {
     const buyerPh = buyerPhone.trim() || '+573001234567';
 
     // 1. Validar antifraude, cédula, velocidad de intentos y registrar evidencia probatoria en servidor
+    let serverEvidenceHash = '';
     try {
       const intentRes = await fetch('/api/payments/create-intent', {
         method: 'POST',
@@ -1059,18 +1060,24 @@ export default function CompactWhiteMarketplacePage() {
           totalAmount,
         }),
       });
-      const intentData = (await intentRes.json().catch(() => ({}))) as { error?: string };
+      const intentData = (await intentRes.json().catch(() => ({}))) as { error?: string; evidenceHash?: string | null };
       if (!intentRes.ok) {
         setFraudCheckoutError(intentData.error || 'No pudimos validar tu compra por seguridad.');
         setIsProcessingWompi(false);
         return;
       }
+      if (intentData.evidenceHash) serverEvidenceHash = intentData.evidenceHash;
       try {
         localStorage.setItem('elganador_buyer_doc', cleanDoc);
       } catch {}
     } catch (intentErr) {
       console.warn('Aviso registrando intención de pago:', intentErr);
     }
+
+    const isLivePaymentsEnabled = process.env.NEXT_PUBLIC_LIVE_PAYMENTS_ENABLED === 'true';
+    const ticketHash =
+      serverEvidenceHash ||
+      Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
 
     // 1.5. Guardar ticket en billetera local
     try {
@@ -1082,9 +1089,10 @@ export default function CompactWhiteMarketplacePage() {
         merchant: ticketModalRaffle.merchant,
         numbers: assignedNumbers,
         drawDate: ticketModalRaffle.timeLabel,
-        status: 'pendiente_pago',
-        hashSha256: Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join(''),
+        status: isLivePaymentsEnabled ? 'pendiente_pago' : 'demo_aprobada',
+        hashSha256: ticketHash,
         priceCop: `$ ${totalAmount.toLocaleString('es-CO')}`,
+        isDemo: !isLivePaymentsEnabled,
       };
       myTickets.unshift(newTicket);
       localStorage.setItem('elganador_my_tickets', JSON.stringify(myTickets));
@@ -1099,11 +1107,26 @@ export default function CompactWhiteMarketplacePage() {
       }
     } catch {}
 
-    // 2. Integración Oficial Wompi (Web Checkout directo en móvil para evitar bloqueo táctil de iframe iOS + Widget limpio en escritorio)
+    // MODO DEMO COMERCIAL (Presentación a socios y comercios sin cobro real ni redirección a Wompi)
+    if (!isLivePaymentsEnabled) {
+      setIsProcessingWompi(false);
+      setPurchaseSuccessData({
+        ticketId: `${ref.slice(0, 22)} (DEMO)`,
+        totalCop: `$ ${totalAmount.toLocaleString('es-CO')} COP`,
+        numbers: assignedNumbers,
+        hash: ticketHash,
+      });
+      return;
+    }
+
+    // 2. Integración Oficial de Pasarela en Vivo (solo cuando NEXT_PUBLIC_LIVE_PAYMENTS_ENABLED === 'true')
     const configuredKey = process.env.NEXT_PUBLIC_WOMPI_PUBLIC_KEY || process.env.NEXT_PUBLIC_WOMPI_PUB_KEY || '';
-    const publicKey = (configuredKey && configuredKey.startsWith('pub_prod_'))
-      ? configuredKey
-      : 'pub_prod_szkcn750ePT0UEoi8Hil02CtApMvVCLV';
+    const publicKey = configuredKey.trim();
+    if (!publicKey) {
+      setFraudCheckoutError('Pasarela en vivo no configurada. Contacta al operador.');
+      setIsProcessingWompi(false);
+      return;
+    }
 
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://elganador.co';
     const isLocal = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
@@ -2597,8 +2620,27 @@ export default function CompactWhiteMarketplacePage() {
               >
                 <div style={{ fontSize: '3.5rem', marginBottom: '8px' }}>🎉</div>
                 <h3 style={{ color: '#007AFF', margin: '0 0 6px', fontSize: '1.4rem', fontWeight: 800 }}>¡Pago Exitoso con Wompi!</h3>
+                {process.env.NEXT_PUBLIC_LIVE_PAYMENTS_ENABLED !== 'true' && (
+                  <div
+                    style={{
+                      display: 'inline-block',
+                      marginBottom: '12px',
+                      padding: '5px 12px',
+                      borderRadius: '999px',
+                      background: theme === 'dark' ? 'rgba(245, 158, 11, 0.2)' : '#fef3c7',
+                      border: '1px solid #f59e0b',
+                      color: theme === 'dark' ? '#fcd34d' : '#92400e',
+                      fontSize: '11.5px',
+                      fontWeight: 800,
+                    }}
+                  >
+                    🧪 MODO DEMO COMERCIAL · Comprobante de prueba sin cobro real
+                  </div>
+                )}
                 <p style={{ fontSize: '0.95rem', color: theme === 'dark' ? '#cbd5e1' : '#475569', margin: '0 0 18px' }}>
-                  Tus boletas han sido emitidas y selladas con certificado notarial SHA-256.
+                  {process.env.NEXT_PUBLIC_LIVE_PAYMENTS_ENABLED === 'true'
+                    ? 'Tus boletas han sido emitidas y selladas con certificado notarial SHA-256.'
+                    : 'Simulación completada con éxito: tus boletas demo fueron selladas con SHA-256 para presentación comercial.'}
                 </p>
 
                 <div style={{ background: theme === 'dark' ? 'rgba(0, 122, 255, 0.08)' : '#eff6ff', padding: '16px', borderRadius: '14px', border: '1px solid rgba(0, 122, 255, 0.25)', marginBottom: '18px', width: '100%', maxWidth: '420px', boxSizing: 'border-box' }}>
@@ -2663,6 +2705,22 @@ export default function CompactWhiteMarketplacePage() {
                   }}
                 >
                   {/* 1. Tarjeta Resumen Ultra Compacta del Sorteo */}
+                  {process.env.NEXT_PUBLIC_LIVE_PAYMENTS_ENABLED !== 'true' && (
+                    <div
+                      style={{
+                        padding: '9px 12px',
+                        borderRadius: '10px',
+                        background: theme === 'dark' ? 'rgba(245, 158, 11, 0.16)' : '#fffbeb',
+                        border: '1px solid #f59e0b',
+                        color: theme === 'dark' ? '#fde68a' : '#92400e',
+                        fontSize: '11.5px',
+                        fontWeight: 800,
+                        lineHeight: 1.35,
+                      }}
+                    >
+                      🧪 <strong>Modo Demo Comercial activo:</strong> puedes probar todo el flujo, validación antifraude y generación de boleta SHA-256 sin realizar ningún cobro real.
+                    </div>
+                  )}
                   <div
                     style={{
                       display: 'flex',
@@ -3120,7 +3178,11 @@ export default function CompactWhiteMarketplacePage() {
                       opacity: (isProcessingWompi || assignedNumbers.length === 0) ? 0.6 : 1,
                     }}
                   >
-                    {isProcessingWompi ? 'Procesando PSE...' : '⚡ Pagar con PSE / Wompi →'}
+                    {isProcessingWompi
+                      ? 'Validando seguridad...'
+                      : process.env.NEXT_PUBLIC_LIVE_PAYMENTS_ENABLED === 'true'
+                      ? '⚡ Pagar con PSE / Wompi →'
+                      : '🎟️ Simular Compra Demo (Sin Cobro) →'}
                   </button>
                 </div>
               </form>

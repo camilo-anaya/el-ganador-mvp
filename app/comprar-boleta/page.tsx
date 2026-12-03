@@ -139,15 +139,45 @@ function ComprarBoletaContent() {
     const totalAmount = raffleInfo.priceCop * selectedNumbers.length;
     const ticketPriceInCents = totalAmount * 100;
     const reference = `TKT-${raffleId}-${selectedNumbers.join('-')}-${Date.now()}`;
-    const configuredKey = process.env.NEXT_PUBLIC_WOMPI_PUB_KEY || process.env.NEXT_PUBLIC_WOMPI_PUBLIC_KEY || '';
-    const publicKey = (configuredKey && configuredKey.startsWith('pub_prod_'))
-      ? configuredKey
-      : 'pub_prod_szkcn750ePT0UEoi8Hil02CtApMvVCLV';
+    const isLivePaymentsEnabled = process.env.NEXT_PUBLIC_LIVE_PAYMENTS_ENABLED === 'true';
 
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://elganador.co';
     const isLocal = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
     const redirectUrl = isLocal ? undefined : `${origin}/mis-boletas?status=aprobado&ref=${reference}`;
     const cleanPhone = (userSession?.phone || '3001234567').replace(/\D/g, '').slice(-10) || '3001234567';
+
+    const ticketHash = Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+
+    // Guardar en billetera local
+    try {
+      const existing = JSON.parse(localStorage.getItem('elganador_my_tickets') || '[]');
+      existing.unshift({
+        id: reference,
+        raffleTitle: raffleInfo.title,
+        merchant: raffleInfo.merchant,
+        numbers: selectedNumbers.map(n => n < 10 ? `0${n}` : String(n)),
+        drawDate: raffleInfo.drawDate || 'Hoy en vivo',
+        status: isLivePaymentsEnabled ? 'pendiente_pago' : 'demo_aprobada',
+        hashSha256: ticketHash,
+        priceCop: `$ ${totalAmount.toLocaleString('es-CO')}`,
+        isDemo: !isLivePaymentsEnabled,
+      });
+      localStorage.setItem('elganador_my_tickets', JSON.stringify(existing));
+    } catch {}
+
+    // MODO DEMO COMERCIAL (Presentación sin cobro real ni redirección a Wompi)
+    if (!isLivePaymentsEnabled) {
+      alert(`🧪 MODO DEMO COMERCIAL: Se generó tu boleta de demostración (${selectedNumbers.map((n) => `#${n}`).join(', ')}) con sello SHA-256 sin realizar cobros reales.`);
+      window.location.href = `/mis-boletas?status=demo&ref=${encodeURIComponent(reference)}`;
+      return;
+    }
+
+    const configuredKey = process.env.NEXT_PUBLIC_WOMPI_PUB_KEY || process.env.NEXT_PUBLIC_WOMPI_PUBLIC_KEY || '';
+    const publicKey = configuredKey.trim();
+    if (!publicKey) {
+      alert('Pasarela en vivo no configurada en este entorno.');
+      return;
+    }
 
     // Obtener firma de integridad oficial para modo producción
     let integritySignature: string | null = null;
@@ -161,22 +191,6 @@ function ComprarBoletaContent() {
         const sigData = await sigRes.json();
         if (sigData?.signature) integritySignature = String(sigData.signature);
       }
-    } catch {}
-
-    // Guardar en billetera local
-    try {
-      const existing = JSON.parse(localStorage.getItem('elganador_my_tickets') || '[]');
-      existing.unshift({
-        id: reference,
-        raffleTitle: raffleInfo.title,
-        merchant: raffleInfo.merchant,
-        numbers: selectedNumbers.map(n => n < 10 ? `0${n}` : String(n)),
-        drawDate: raffleInfo.drawDate || 'Hoy en vivo',
-        status: 'pendiente_pago',
-        hashSha256: Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join(''),
-        priceCop: `$ ${totalAmount.toLocaleString('es-CO')}`
-      });
-      localStorage.setItem('elganador_my_tickets', JSON.stringify(existing));
     } catch {}
 
     await loadWompiWidgetScript();
@@ -421,11 +435,19 @@ function ComprarBoletaContent() {
       {/* CONFIRMACIÓN Y PASARELA WOMPI */}
       <section style={{ marginTop: '20px', background: 'rgba(255,255,255,0.035)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '14px', padding: '20px' }}>
         <div className="checkout-wompi-banner">
-          <div className="checkout-wompi-icon">🇨🇴</div>
+          <div className="checkout-wompi-icon">
+            {process.env.NEXT_PUBLIC_LIVE_PAYMENTS_ENABLED === 'true' ? '🇨🇴' : '🧪'}
+          </div>
           <div className="checkout-wompi-details">
-            <strong>Pasarela Oficial Wompi Bancolombia</strong>
+            <strong>
+              {process.env.NEXT_PUBLIC_LIVE_PAYMENTS_ENABLED === 'true'
+                ? 'Pasarela Oficial de Pagos Colombia'
+                : 'Modo Demo Comercial · Presentación Interactiva'}
+            </strong>
             <p>
-              Acepta PSE, Nequi, Botón Bancolombia, Tarjeta de Crédito/Débito y Efectivo. Autoconfirmado para{' '}
+              {process.env.NEXT_PUBLIC_LIVE_PAYMENTS_ENABLED === 'true'
+                ? 'Acepta PSE, Nequi, Botón Bancolombia, Tarjeta de Crédito/Débito y Efectivo. Autoconfirmado para '
+                : 'Entorno de demostración sin cobro real para socios y aliados comerciales. Sesión activa: '}
               <span style={{ color: '#38bdf8', fontWeight: 700 }}>{userSession?.email}</span>.
             </p>
           </div>
@@ -437,7 +459,9 @@ function ComprarBoletaContent() {
           onClick={handleProceedToWompiPayment}
           className="checkout-pay-btn"
         >
-          🔒 Comprar {selectedNumbers.length} {selectedNumbers.length === 1 ? 'Boleta' : 'Boletas'} · Pagar $ {totalCost.toLocaleString('es-CO')} COP con Wompi
+          {process.env.NEXT_PUBLIC_LIVE_PAYMENTS_ENABLED === 'true'
+            ? `🔒 Comprar ${selectedNumbers.length} ${selectedNumbers.length === 1 ? 'Boleta' : 'Boletas'} · Pagar $ ${totalCost.toLocaleString('es-CO')} COP`
+            : `🎟️ Simular ${selectedNumbers.length} ${selectedNumbers.length === 1 ? 'Boleta' : 'Boletas'} Demo ($ ${totalCost.toLocaleString('es-CO')} COP · Sin Cobro)`}
         </button>
       </section>
     </div>
