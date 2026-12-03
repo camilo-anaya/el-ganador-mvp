@@ -914,6 +914,10 @@ export default function CompactWhiteMarketplacePage() {
   const [buyerName, setBuyerName] = useState<string>('');
   const [buyerEmail, setBuyerEmail] = useState<string>('');
   const [buyerPhone, setBuyerPhone] = useState<string>('');
+  const [buyerDocType, setBuyerDocType] = useState<'CC' | 'CE' | 'PAS'>('CC');
+  const [buyerDocNumber, setBuyerDocNumber] = useState<string>('');
+  const [ownershipAccepted, setOwnershipAccepted] = useState<boolean>(false);
+  const [fraudCheckoutError, setFraudCheckoutError] = useState<string>('');
   const [isProcessingWompi, setIsProcessingWompi] = useState<boolean>(false);
   const [purchaseSuccessData, setPurchaseSuccessData] = useState<{ ticketId: string; totalCop: string; numbers: string[]; hash: string } | null>(null);
   const [assignedNumbers, setAssignedNumbers] = useState<string[]>([]);
@@ -953,6 +957,11 @@ export default function CompactWhiteMarketplacePage() {
     if (session.name) setBuyerName(session.name);
     if (session.email) setBuyerEmail(session.email);
     if (session.phone) setBuyerPhone(session.phone);
+    setFraudCheckoutError('');
+    try {
+      const savedDoc = localStorage.getItem('elganador_buyer_doc');
+      if (savedDoc) setBuyerDocNumber(savedDoc);
+    } catch {}
   }, []);
 
   const handleOpenTicketModal = (raffle: CompactRaffleItem) => {
@@ -1008,6 +1017,18 @@ export default function CompactWhiteMarketplacePage() {
   const handlePayWithWompi = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ticketModalRaffle) return;
+    setFraudCheckoutError('');
+
+    const cleanDoc = buyerDocNumber.replace(/[^a-zA-Z0-9]/g, '').trim();
+    if (cleanDoc.length < 6) {
+      setFraudCheckoutError('Ingresa tu número de cédula o documento (mínimo 6 caracteres) para proteger tu compra.');
+      return;
+    }
+    if (!ownershipAccepted) {
+      setFraudCheckoutError('Debes confirmar la declaración de titularidad del medio de pago para continuar.');
+      return;
+    }
+
     setIsProcessingWompi(true);
 
     const numericPrice = parseInt(ticketModalRaffle.priceCop.replace(/[^0-9]/g, ''), 10) || 35000;
@@ -1018,7 +1039,40 @@ export default function CompactWhiteMarketplacePage() {
     const buyerNam = buyerName.trim() || 'Carlos Martínez';
     const buyerPh = buyerPhone.trim() || '+573001234567';
 
-    // 1. Guardar ticket en billetera local
+    // 1. Validar antifraude, cédula, velocidad de intentos y registrar evidencia probatoria en servidor
+    try {
+      const intentRes = await fetch('/api/payments/create-intent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reference: ref,
+          drawId: ticketModalRaffle.id,
+          raffleTitle: ticketModalRaffle.title,
+          merchant: ticketModalRaffle.merchant,
+          buyerName: buyerNam,
+          buyerEmail: buyerMail,
+          buyerPhone: buyerPh,
+          buyerDocType,
+          buyerDocNumber: cleanDoc,
+          ownershipAccepted,
+          numbers: assignedNumbers.map((n) => parseInt(n, 10)),
+          totalAmount,
+        }),
+      });
+      const intentData = (await intentRes.json().catch(() => ({}))) as { error?: string };
+      if (!intentRes.ok) {
+        setFraudCheckoutError(intentData.error || 'No pudimos validar tu compra por seguridad.');
+        setIsProcessingWompi(false);
+        return;
+      }
+      try {
+        localStorage.setItem('elganador_buyer_doc', cleanDoc);
+      } catch {}
+    } catch (intentErr) {
+      console.warn('Aviso registrando intención de pago:', intentErr);
+    }
+
+    // 1.5. Guardar ticket en billetera local
     try {
       const rawStored = localStorage.getItem('elganador_my_tickets');
       const myTickets = rawStored ? JSON.parse(rawStored) : [];
@@ -1035,27 +1089,6 @@ export default function CompactWhiteMarketplacePage() {
       myTickets.unshift(newTicket);
       localStorage.setItem('elganador_my_tickets', JSON.stringify(myTickets));
     } catch {}
-
-    // 1.5. Registrar orden en base de datos para sincronizar con Wompi, webhook y CRM Empresarial
-    try {
-      await fetch('/api/payments/create-intent', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          reference: ref,
-          drawId: ticketModalRaffle.id,
-          raffleTitle: ticketModalRaffle.title,
-          merchant: ticketModalRaffle.merchant,
-          buyerName: buyerNam,
-          buyerEmail: buyerMail,
-          buyerPhone: buyerPh,
-          numbers: assignedNumbers.map((n) => parseInt(n, 10)),
-          totalAmount,
-        }),
-      });
-    } catch (intentErr) {
-      console.warn('Aviso registrando intención de pago:', intentErr);
-    }
 
     // 1.6. Recordatorio nativo 15 min antes del sorteo (solo app nativa, si el usuario lo activó en Perfil y hay fecha válida)
     try {
@@ -2902,6 +2935,122 @@ export default function CompactWhiteMarketplacePage() {
                     <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#16a34a', background: 'rgba(22, 163, 74, 0.1)', padding: '2px 6px', borderRadius: '4px' }}>
                       ✓ Verificado
                     </span>
+                  </div>
+
+                  {/* 6. Verificación Antifraude y Titularidad (Protección contra tarjetas de terceros) */}
+                  <div
+                    style={{
+                      padding: '12px',
+                      borderRadius: '12px',
+                      background: theme === 'dark' ? '#0f172a' : '#f8fafc',
+                      border: theme === 'dark' ? '1px solid rgba(56, 189, 248, 0.28)' : '1px solid #bae6fd',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                      <strong style={{ fontSize: '11.5px', color: theme === 'dark' ? '#38bdf8' : '#0369a1' }}>
+                        🛡️ Verificación de Identidad y Titularidad
+                      </strong>
+                      <span style={{ fontSize: '10px', fontWeight: 700, color: theme === 'dark' ? '#94a3b8' : '#64748b' }}>
+                        Antifraude SHA-256
+                      </span>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <select
+                        value={buyerDocType}
+                        onChange={(e) => setBuyerDocType(e.target.value as 'CC' | 'CE' | 'PAS')}
+                        aria-label="Tipo de documento"
+                        style={{
+                          width: '74px',
+                          padding: '9px 8px',
+                          borderRadius: '10px',
+                          background: theme === 'dark' ? '#1e293b' : '#ffffff',
+                          color: theme === 'dark' ? '#ffffff' : '#0f172a',
+                          border: theme === 'dark' ? '1px solid #334155' : '1px solid #cbd5e1',
+                          fontSize: '13px',
+                          fontWeight: 800,
+                        }}
+                      >
+                        <option value="CC">C.C.</option>
+                        <option value="CE">C.E.</option>
+                        <option value="PAS">PAS</option>
+                      </select>
+                      <input
+                        type="text"
+                        inputMode={buyerDocType === 'CC' ? 'numeric' : 'text'}
+                        required
+                        minLength={6}
+                        maxLength={15}
+                        value={buyerDocNumber}
+                        onChange={(e) => {
+                          setBuyerDocNumber(e.target.value);
+                          if (fraudCheckoutError) setFraudCheckoutError('');
+                        }}
+                        placeholder="Número de cédula del titular *"
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          padding: '9px 12px',
+                          borderRadius: '10px',
+                          background: theme === 'dark' ? '#1e293b' : '#ffffff',
+                          color: theme === 'dark' ? '#ffffff' : '#0f172a',
+                          border: theme === 'dark' ? '1px solid #334155' : '1px solid #cbd5e1',
+                          fontSize: '14px',
+                          fontWeight: 700,
+                          outline: 'none',
+                          boxSizing: 'border-box',
+                        }}
+                      />
+                    </div>
+
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '8px',
+                        fontSize: '11px',
+                        lineHeight: 1.4,
+                        color: theme === 'dark' ? '#cbd5e1' : '#334155',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={ownershipAccepted}
+                        onChange={(e) => {
+                          setOwnershipAccepted(e.target.checked);
+                          if (fraudCheckoutError) setFraudCheckoutError('');
+                        }}
+                        style={{ marginTop: '2px', accentColor: '#007AFF', width: '16px', height: '16px', flexShrink: 0 }}
+                      />
+                      <span>
+                        Declaro ser el <strong>titular autorizado</strong> del medio de pago (PSE, Nequi o tarjeta) y acepto que cualquier premio se entrega únicamente verificando mi cédula original.
+                      </span>
+                    </label>
+
+                    <div style={{ fontSize: '10.5px', color: theme === 'dark' ? '#6ee7b7' : '#047857', fontWeight: 700 }}>
+                      💡 Recomendado: paga con PSE o Nequi para confirmación inmediata y máxima protección.
+                    </div>
+
+                    {fraudCheckoutError && (
+                      <div
+                        style={{
+                          padding: '8px 10px',
+                          borderRadius: '8px',
+                          background: theme === 'dark' ? 'rgba(239, 68, 68, 0.18)' : '#fef2f2',
+                          border: '1px solid #ef4444',
+                          color: theme === 'dark' ? '#fca5a5' : '#991b1b',
+                          fontSize: '11.5px',
+                          fontWeight: 700,
+                          lineHeight: 1.35,
+                        }}
+                      >
+                        ⚠️ {fraudCheckoutError}
+                      </div>
+                    )}
                   </div>
 
                   <div style={{ textAlign: 'center', marginTop: '4px' }}>

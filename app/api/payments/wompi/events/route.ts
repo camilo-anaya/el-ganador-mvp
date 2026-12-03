@@ -3,6 +3,7 @@ import { query, withTransaction } from "../../../../../lib/db";
 import { advancePlanExpiry, getPlan, plans } from "../../../../../lib/plans";
 import { verifyWompiEvent } from "../../../../../lib/wompi";
 import { sendTicketReceiptEmail } from "../../../../../lib/email";
+import { updateEvidenceStatusAndStrikes } from "../../../../../lib/antifraud";
 import { buildCanonicalTicketReceiptHash } from "../../../../../lib/ticketHash";
 
 export const runtime = "nodejs";
@@ -200,6 +201,19 @@ export async function POST(request: Request) {
           );
         }
       });
+
+      // Actualizar estado de evidencia antifraude y registrar strikes en caso de rechazo/anulación
+      if (status === "APPROVED" || status === "DECLINED" || status === "ERROR" || status === "VOIDED") {
+        const buyerEmailForFraud =
+          (typeof transaction?.customer_email === "string" && transaction.customer_email) ||
+          transaction?.customer_data?.email ||
+          "";
+        await updateEvidenceStatusAndStrikes({
+          reference,
+          status: status as "APPROVED" | "DECLINED" | "ERROR" | "VOIDED",
+          buyerEmail: buyerEmailForFraud,
+        });
+      }
 
       // Enviar comprobante oficial por correo al comprador (no bloquea ni revierte el webhook)
       if (approvedEmailPayload) {

@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { supabase } from "@/lib/supabase";
+import {
+  checkFraudRateLimit,
+  extractClientTelemetry,
+  recordPaymentEvidence,
+  validateBuyerDocument,
+} from "@/lib/antifraud";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,12 +26,28 @@ export async function POST(request: Request) {
       buyerName = "Comprador Registrado",
       buyerEmail = "cliente@elganador.co",
       buyerPhone = "+573001234567",
+      buyerDocType = "CC",
+      buyerDocNumber = "",
+      ownershipAccepted = true,
       numbers = [1],
       totalAmount = 25000,
-    } = body;
+    } = body as Record<string, unknown>;
 
     if (!reference || typeof reference !== "string") {
       return NextResponse.json({ error: "Se requiere referencia única." }, { status: 400 });
+    }
+
+    // 1. Validación antifraude de titularidad y documento de identidad (Cédula)
+    const docCheck = validateBuyerDocument(String(buyerDocType || "CC"), String(buyerDocNumber || ""));
+    if (!docCheck.valid) {
+      return NextResponse.json({ error: docCheck.error }, { status: 400 });
+    }
+
+    if (ownershipAccepted === false) {
+      return NextResponse.json(
+        { error: "Debes declarar la titularidad del medio de pago antes de continuar." },
+        { status: 400 }
+      );
     }
 
     const numbersArr = Array.isArray(numbers)
@@ -33,10 +55,44 @@ export async function POST(request: Request) {
       : [Number(numbers) || 1];
 
     const amountNum = Number(totalAmount) || 25000;
+    const telemetry = extractClientTelemetry(request);
+
+    // 2. Control antifraude de velocidad y rechazos repetidos (anti card-testing)
+    const fraudCheck = await checkFraudRateLimit({
+      ip: telemetry.ip,
+      email: String(buyerEmail || ""),
+      countryHint: telemetry.countryHint,
+      amountCop: amountNum,
+    });
+
+    if (!fraudCheck.allowed) {
+      return NextResponse.json(
+        { error: fraudCheck.blockReason || "Compra bloqueada preventivamente por seguridad." },
+        { status: 429 }
+      );
+    }
+
+    // 3. Registrar evidencia probatoria sellada con SHA-256 (defensa ante contracargos)
+    const evidence = await recordPaymentEvidence({
+      reference: String(reference),
+      drawId: String(drawId),
+      buyerName: String(buyerName),
+      buyerEmail: String(buyerEmail),
+      buyerPhone: String(buyerPhone),
+      buyerDocType: docCheck.cleanType,
+      buyerDocNumber: docCheck.cleanDoc,
+      telemetry,
+      amountCop: amountNum,
+      ticketCount: numbersArr.length,
+      termsAccepted: Boolean(ownershipAccepted),
+      riskScore: fraudCheck.riskScore,
+      riskFlags: fraudCheck.riskFlags,
+    });
+
     const now = new Date().toISOString();
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString(); // 1 hora de vigencia de reserva
 
-    // 1. Asegurar que el sorteo exista en la tabla local draws (para respetar la clave foránea)
+    // 4. Asegurar que el sorteo exista en la tabla local draws (para respetar la clave foránea)
     try {
       await query(
         `INSERT INTO draws (id, title, admin, category, unit_price, total_tickets, emoji, description, published, created_at)
@@ -52,10 +108,10 @@ export async function POST(request: Request) {
         ]
       );
     } catch (drawErr) {
-      console.warn("Aviso al asegurar draw en SQLite:", drawErr instanceof Error ? drawErr.message : drawErr);
+      console.warn("Aviso al asegurar draw en DB:", drawErr instanceof Error ? drawErr.message : drawErr);
     }
 
-    // 2. Insertar la participación en estado 'pending' asociada a la referencia
+    // 5. Insertar la participación en estado 'pending' asociada a la referencia
     try {
       await query(
         `INSERT INTO participations (id, draw_id, buyer_name, buyer_email, ticket_count, ticket_numbers, total_amount, status, created_at, expires_at)
@@ -74,10 +130,10 @@ export async function POST(request: Request) {
         ]
       );
     } catch (partErr) {
-      console.warn("Aviso al insertar participations en SQLite:", partErr instanceof Error ? partErr.message : partErr);
+      console.warn("Aviso al insertar participations en DB:", partErr instanceof Error ? partErr.message : partErr);
     }
 
-    // 3. Sincronizar con Supabase si está disponible
+    // 6. Sincronizar con Supabase si está disponible
     if (supabase) {
       try {
         await supabase
@@ -97,7 +153,6 @@ export async function POST(request: Request) {
             { onConflict: "raffle_id,number" }
           );
       } catch (sbErr) {
-        // Fallback silencioso si la tabla de Supabase difiere
         console.warn("Aviso al sincronizar tickets con Supabase:", sbErr instanceof Error ? sbErr.message : sbErr);
       }
     }
@@ -109,6 +164,8 @@ export async function POST(request: Request) {
       numbers: numbersArr,
       totalAmount: amountNum,
       status: "pending",
+      evidenceHash: evidence?.evidenceHash || null,
+      riskScore: fraudCheck.riskScore,
     });
   } catch (error) {
     console.error("Error en POST /api/payments/create-intent:", error);

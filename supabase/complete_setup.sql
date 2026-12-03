@@ -298,6 +298,43 @@ create table if not exists public.password_reset_tokens (
   created_at text not null
 );
 
+-- 15B. BLINDAJE ANTIFRAUDE Y EVIDENCIA PROBATORIA ANTI-CONTRACARGO
+create table if not exists public.payment_fraud_evidence (
+  id text primary key,
+  reference text not null,
+  draw_id text not null,
+  buyer_name text not null,
+  buyer_email text not null,
+  buyer_phone text not null default '',
+  buyer_doc_type text not null default 'CC',
+  buyer_doc_number text not null default '',
+  client_ip text not null default 'unknown',
+  user_agent text not null default '',
+  country_hint text not null default '',
+  amount_cop integer not null default 0,
+  ticket_count integer not null default 1,
+  terms_accepted integer not null default 1,
+  risk_score integer not null default 0,
+  risk_flags_json text not null default '[]',
+  evidence_hash text not null,
+  status text not null default 'pending',
+  created_at text not null
+);
+create index if not exists payment_fraud_evidence_ref_idx
+  on public.payment_fraud_evidence(reference);
+create index if not exists payment_fraud_evidence_ip_created_idx
+  on public.payment_fraud_evidence(client_ip, created_at);
+
+create table if not exists public.payment_fraud_strikes (
+  id text primary key,
+  subject_key text not null,
+  reason text not null,
+  reference text not null default '',
+  created_at text not null
+);
+create index if not exists payment_fraud_strikes_subject_idx
+  on public.payment_fraud_strikes(subject_key, created_at);
+
 -- 16. BUCKETS ADICIONALES DE SUPABASE STORAGE (PREMIOS E HISTORIAS)
 insert into storage.buckets (id, name, public)
 values ('product-images', 'product-images', true), ('stories', 'stories', true)
@@ -324,6 +361,8 @@ alter table public.operator_merchant_reviews enable row level security;
 alter table public.operator_audit_log enable row level security;
 alter table public.email_logs enable row level security;
 alter table public.password_reset_tokens enable row level security;
+alter table public.payment_fraud_evidence enable row level security;
+alter table public.payment_fraud_strikes enable row level security;
 
 revoke all on table
   public.business_accounts,
@@ -337,7 +376,9 @@ revoke all on table
   public.operator_merchant_reviews,
   public.operator_audit_log,
   public.email_logs,
-  public.password_reset_tokens
+  public.password_reset_tokens,
+  public.payment_fraud_evidence,
+  public.payment_fraud_strikes
 from anon, authenticated;
 
 -- Lectura pública estrictamente limitada a catálogos/certificados públicos (solo SELECT)

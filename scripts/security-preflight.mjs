@@ -67,6 +67,8 @@ const requiredRlsTables = [
   "public.operator_draw_reviews",
   "public.operator_audit_log",
   "public.password_reset_tokens",
+  "public.payment_fraud_evidence",
+  "public.payment_fraud_strikes",
 ];
 let rlsMissing = 0;
 for (const tbl of requiredRlsTables) {
@@ -84,8 +86,10 @@ const mirroredPairs = [
   ["lib/db.ts", "src/lib/db.ts"],
   ["lib/wompi.ts", "src/lib/wompi.ts"],
   ["lib/email.ts", "src/lib/email.ts"],
+  ["lib/antifraud.ts", "src/lib/antifraud.ts"],
   ["lib/storyStorage.ts", "src/lib/storyStorage.ts"],
   ["app/api/admin/operator/route.ts", "src/app/api/admin/operator/route.ts"],
+  ["app/api/payments/create-intent/route.ts", "src/app/api/payments/create-intent/route.ts"],
   ["app/api/payments/wompi/events/route.ts", "src/app/api/payments/wompi/events/route.ts"],
   ["app/api/payments/tickets/route.ts", "src/app/api/payments/tickets/route.ts"],
   ["app/api/auth/google/start/route.ts", "src/app/api/auth/google/start/route.ts"],

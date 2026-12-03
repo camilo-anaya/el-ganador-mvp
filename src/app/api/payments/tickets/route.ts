@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { query, withTransaction } from "@/lib/db";
 import { createWompiCheckoutUrl } from "@/lib/wompi";
+import { checkFraudRateLimit, extractClientTelemetry } from "@/lib/antifraud";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -121,6 +122,21 @@ export async function POST(request: Request) {
       }
     } catch {
       // Si la tabla de operador aún no se ha inicializado, continuar con el flujo normal
+    }
+
+    // Control antifraude de velocidad y rechazos repetidos (anti card-testing)
+    const telemetry = extractClientTelemetry(request);
+    const fraudCheck = await checkFraudRateLimit({
+      ip: telemetry.ip,
+      email: part.buyer_email || "",
+      countryHint: telemetry.countryHint,
+      amountCop: Number(part.total_amount) || 0,
+    });
+    if (!fraudCheck.allowed) {
+      return NextResponse.json(
+        { error: fraudCheck.blockReason || "Bloqueo preventivo antifraude." },
+        { status: 429 }
+      );
     }
 
     const publicKey = process.env.NEXT_PUBLIC_WOMPI_PUB_KEY || process.env.WOMPI_PUBLIC_KEY || "";
