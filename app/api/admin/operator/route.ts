@@ -77,10 +77,22 @@ async function appendAuditLog(params: {
   return { id, entryHash, createdAt };
 }
 
+function isAuthorizedOperatorEmail(email: string): boolean {
+  const configured = (process.env.OPERATOR_ADMIN_EMAILS || "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  if (configured.length === 0) return true;
+  return configured.includes(email.trim().toLowerCase());
+}
+
 export async function GET(request: Request) {
   const account = await requestAccount(request, "business");
   if (!account || account.role !== "business") {
     return NextResponse.json({ error: "Acceso restringido a operador autorizado." }, { status: 401 });
+  }
+  if (!isAuthorizedOperatorEmail(account.email || "")) {
+    return NextResponse.json({ error: "Tu cuenta no está autorizada como Operador SOLVIO." }, { status: 403 });
   }
 
   try {
@@ -193,6 +205,9 @@ export async function POST(request: Request) {
   const account = await requestAccount(request, "business");
   if (!account || account.role !== "business") {
     return NextResponse.json({ error: "Acceso restringido a operador autorizado." }, { status: 401 });
+  }
+  if (!isAuthorizedOperatorEmail(account.email || "")) {
+    return NextResponse.json({ error: "Tu cuenta no está autorizada como Operador SOLVIO." }, { status: 403 });
   }
 
   let body: Record<string, unknown>;

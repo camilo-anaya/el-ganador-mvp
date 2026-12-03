@@ -9,6 +9,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "security:check": "node scripts/security-preflight.mjs",
     "cap:sync": "npx cap sync",
     "mobile:build": "npm run build && npx cap copy && npx cap sync",
     "mobile:android": "npx cap open android",
