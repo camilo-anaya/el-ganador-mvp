@@ -14,8 +14,12 @@ export function NativeAppBridge() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    // Desbloqueo silencioso global de audio iPhone/Android en el primer toque natural en CUALQUIER pantalla
+    // Desbloqueo 100% silencioso (solo AudioContext de 1 muestra en 0.0, jamás reproduce pistas <audio>)
     drawAudio.installGlobalSilentAudioPriming();
+    // Blindaje estricto: fuera de /sorteo-en-vivo nunca puede quedar ningún audio de sorteo sonando
+    if (pathname && !pathname.startsWith("/sorteo-en-vivo")) {
+      drawAudio.stopAll();
+    }
 
     // Lo siguiente solo se ejecuta en dispositivo móvil nativo real (Android / iOS), nunca en navegador web
     if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() === "web") return;
