@@ -483,11 +483,11 @@ export async function listDemoRaffles(): Promise<StoredDemoRaffle[]> {
   const cfg = getSupabaseStorageConfig();
 
   if (cfg) {
-    const files = await storageList(cfg, `${PREFIX_ROOT}/raffles`, 25);
+    const files = await storageList(cfg, `${PREFIX_ROOT}/raffles`, 80);
     const jsonFiles = files.filter((f) => f.name.endsWith(".json") && f.name.startsWith("demo-"));
     if (jsonFiles.length > 0) {
       const items = await Promise.all(
-        jsonFiles.slice(0, 20).map(async (f) => {
+        jsonFiles.slice(0, 40).map(async (f) => {
           const base = await storageReadJson<StoredDemoRaffle>(
             cfg,
             `${PREFIX_ROOT}/raffles/${f.name}`,

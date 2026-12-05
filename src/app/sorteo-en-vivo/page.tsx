@@ -906,15 +906,19 @@ export default function LiveDrawDemoPage() {
     setActiveDrawId(draw.id);
     setActiveDrawTitle(draw.title);
     const isDemo = Boolean(draw.isDemoRaffle || String(draw.id || "").startsWith("demo-"));
+    // Aislamiento estricto al cambiar entre múltiples rifas simultáneas:
+    // nunca dejar residuos de boletas, temporizador, audio o ganador de la rifa anterior
+    drawAudio.stopAll();
+    setLinkedDemoRaffle(null);
+    setLinkedDemoTickets([]);
+    setLinkedDemoWinner(null);
+    lastSyncedDemoDrawHashRef.current = null;
+    autoTriggeredTimerKeyRef.current = null;
     if (isDemo) {
       setLinkedDemoRaffleId(String(draw.id));
       setMode("balotas");
     } else {
       setLinkedDemoRaffleId(null);
-      setLinkedDemoRaffle(null);
-      setLinkedDemoTickets([]);
-      setLinkedDemoWinner(null);
-      lastSyncedDemoDrawHashRef.current = null;
     }
     if (typeof window !== "undefined" && window.history) {
       const url = new URL(window.location.href);
@@ -1289,7 +1293,7 @@ export default function LiveDrawDemoPage() {
         });
         if (!res.ok) return;
         const data = await res.json();
-        if (!active || !data?.raffle) return;
+        if (!active || !data?.raffle || String(data.raffle.id) !== String(linkedDemoRaffleId)) return;
         if (typeof data.serverTime === "number") {
           setDemoServerOffsetMs(data.serverTime - Date.now());
         }

@@ -780,12 +780,19 @@ export default function CompactWhiteMarketplacePage() {
         if (!res.ok) return;
         const data = await res.json();
         if (!active || !Array.isArray(data?.raffles)) return;
+        const serverNow = typeof data.serverTime === 'number' ? data.serverTime : Date.now();
         const mapped: CompactRaffleItem[] = data.raffles.map((r: any) => {
           const total = Math.max(10, Number(r.totalTickets ?? r.total_tickets) || 100);
           const sold = Number(r.soldCount ?? r.sold_count) || 0;
           const pct = Math.min(100, Math.round((sold / total) * 100));
           const price = Number(r.ticketPrice ?? r.ticket_price) || 10000;
           const winnerNum = r.winnerNumber ?? r.winner_number ?? r.winner_ticket;
+          const schedMs = typeof r.scheduledDrawAtMs === 'number' ? r.scheduledDrawAtMs : null;
+          const remSec = schedMs && r.status === 'open' ? Math.max(0, Math.ceil((schedMs - serverNow) / 1000)) : null;
+          const remLabel =
+            remSec !== null && remSec > 0
+              ? `⏱️ Juega en ${Math.floor(remSec / 60)}:${String(remSec % 60).padStart(2, '0')}`
+              : null;
           return {
             id: String(r.id),
             title: String(r.title || 'Rifa en Vivo'),
@@ -798,7 +805,7 @@ export default function CompactWhiteMarketplacePage() {
             timeLabel:
               r.status === 'drawn'
                 ? `🏆 Ganador #${winnerNum != null ? String(winnerNum).padStart(2, '0') : 'OK'}`
-                : `🔴 En Vivo · 1 al ${total}`,
+                : remLabel || `🔴 En Vivo · 1 al ${total}`,
             category: 'tech',
             image: r.image || r.image_url || '/galeria-premios-el-ganador-realista.jpg',
             stage: 'closing_soon',
@@ -811,11 +818,22 @@ export default function CompactWhiteMarketplacePage() {
       } catch {}
     };
     loadCloudDemoRaffles();
+    const pollId = window.setInterval(loadCloudDemoRaffles, 10000);
     const onUpdated = () => { void loadCloudDemoRaffles(); };
+    const onResume = () => {
+      if (document.visibilityState === 'visible') {
+        void loadCloudDemoRaffles();
+      }
+    };
     window.addEventListener('elganador_raffles_updated', onUpdated);
+    window.addEventListener('focus', onResume);
+    document.addEventListener('visibilitychange', onResume);
     return () => {
       active = false;
+      window.clearInterval(pollId);
       window.removeEventListener('elganador_raffles_updated', onUpdated);
+      window.removeEventListener('focus', onResume);
+      document.removeEventListener('visibilitychange', onResume);
     };
   }, []);
 
