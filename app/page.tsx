@@ -2722,8 +2722,10 @@ export default function CompactWhiteMarketplacePage() {
       </main>
       </div>
 
-      {/* BARRA INFERIOR FLOTANTE ESTILO GLASSMORPHISM */}
-      <BottomNav currentTab="explorar" onExploreClick={manualRefresh} />
+      {/* BARRA INFERIOR FLOTANTE ESTILO GLASSMORPHISM (oculta al abrir detalle o compra de boleta para no chocar con el valor del tiquete) */}
+      {!selectedRaffleDetail && !ticketModalRaffle && (
+        <BottomNav currentTab="explorar" onExploreClick={manualRefresh} />
+      )}
 
       {/* NOTIFICACIÓN FLOTANTE DE ENLACE COPIADO / COMPARTIDO */}
       {sharedToast && (
@@ -4183,7 +4185,7 @@ export default function CompactWhiteMarketplacePage() {
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 1300,
+            zIndex: 10000,
             backgroundColor: theme === 'dark' ? '#090d16' : '#ffffff',
             color: theme === 'dark' ? '#ffffff' : '#0f172a',
             overflowY: 'auto',
@@ -4203,7 +4205,7 @@ export default function CompactWhiteMarketplacePage() {
               WebkitBackdropFilter: 'none',
               filter: 'none',
               borderBottom: theme === 'dark' ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid #e2e8f0',
-              padding: 'calc(env(safe-area-inset-top, 0px) + 10px) 16px 12px 16px',
+              padding: 'max(calc(env(safe-area-inset-top, 0px) + 12px), 16px) 16px 12px 16px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
