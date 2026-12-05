@@ -16,6 +16,9 @@ export interface StoredDemoRaffle {
   winnerNumber: number | null;
   winnerName: string | null;
   winnerPhone: string | null;
+  winnerDocument?: string | null;
+  winnerEmail?: string | null;
+  winnerCity?: string | null;
   eligibleHash: string | null;
   actaHash: string | null;
   drawnAt: string | null;
@@ -30,8 +33,10 @@ export interface StoredDemoTicket {
   round: number;
   number: number;
   buyerName: string;
+  buyerDocument?: string;
   buyerPhone: string;
   buyerEmail: string;
+  buyerCity?: string;
   ticketHash: string;
   createdAt: string;
 }
@@ -49,6 +54,9 @@ interface StoredWinnerLock {
   winnerNumber: number;
   winnerName: string;
   winnerPhone: string;
+  winnerDocument?: string;
+  winnerEmail?: string;
+  winnerCity?: string;
   eligibleCount: number;
   eligibleHash: string;
   actaHash: string;
@@ -340,6 +348,9 @@ async function loadCloudRaffleState(
       winnerNumber: winLock.winnerNumber,
       winnerName: winLock.winnerName,
       winnerPhone: winLock.winnerPhone || "",
+      winnerDocument: winLock.winnerDocument || "",
+      winnerEmail: winLock.winnerEmail || "",
+      winnerCity: winLock.winnerCity || "",
       eligibleHash: winLock.eligibleHash,
       actaHash: winLock.actaHash,
       drawnAt: winLock.drawnAt,
@@ -602,6 +613,9 @@ export async function getDemoRaffleWithTickets(
             winnerNumber: autoRes.winnerNumber,
             winnerName: autoRes.winnerName || "Ganador Verificado",
             winnerPhone: autoRes.winnerPhone || "",
+            winnerDocument: autoRes.winnerDocument || "",
+            winnerEmail: autoRes.winnerEmail || "",
+            winnerCity: autoRes.winnerCity || "",
             eligibleHash: autoRes.eligibleHash || null,
             actaHash: autoRes.actaHash || null,
             drawnAt: autoRes.drawnAt || new Date().toISOString(),
@@ -700,8 +714,10 @@ export async function claimDemoTickets(input: {
   raffleId: string;
   numbers: number[];
   buyerName: string;
+  buyerDocument?: string;
   buyerPhone: string;
   buyerEmail: string;
+  buyerCity?: string;
 }): Promise<
   | { ok: true; tickets: StoredDemoTicket[]; totalAmount: number; round: number }
   | { ok: false; status: number; error: string }
@@ -755,8 +771,10 @@ export async function claimDemoTickets(input: {
       round: raffle.round,
       number: num,
       buyerName: input.buyerName,
+      buyerDocument: (input.buyerDocument || "").trim(),
       buyerPhone: input.buyerPhone,
       buyerEmail: input.buyerEmail,
+      buyerCity: (input.buyerCity || "").trim(),
       ticketHash,
       createdAt: now,
     };
@@ -809,6 +827,9 @@ export async function executeOrResetDemoDraw(input: {
       winnerNumber?: number;
       winnerName?: string;
       winnerPhone?: string;
+      winnerDocument?: string;
+      winnerEmail?: string;
+      winnerCity?: string;
       eligibleCount?: number;
       eligibleHash?: string;
       actaHash?: string;
@@ -906,6 +927,9 @@ export async function executeOrResetDemoDraw(input: {
       winnerNumber: raffle.winnerNumber,
       winnerName: raffle.winnerName || "Ganador Verificado",
       winnerPhone: raffle.winnerPhone || "",
+      winnerDocument: raffle.winnerDocument || "",
+      winnerEmail: raffle.winnerEmail || "",
+      winnerCity: raffle.winnerCity || "",
       eligibleCount: tickets.length,
       eligibleHash: raffle.eligibleHash || "",
       actaHash: raffle.actaHash || "",
@@ -945,6 +969,9 @@ export async function executeOrResetDemoDraw(input: {
     winnerNumber: winner.number,
     winnerName: winner.buyerName,
     winnerPhone: winner.buyerPhone || "",
+    winnerDocument: winner.buyerDocument || "",
+    winnerEmail: winner.buyerEmail || "",
+    winnerCity: winner.buyerCity || raffle.city || "Colombia",
     eligibleCount: tickets.length,
     eligibleHash,
     actaHash,
@@ -968,10 +995,13 @@ export async function executeOrResetDemoDraw(input: {
               status: "drawn",
               round: raffle.round,
               alreadyDrawn: true,
-              winnerNumber: existingWin.winnerNumber,
-              winnerName: existingWin.winnerName,
-              winnerPhone: existingWin.winnerPhone || "",
-              eligibleCount: existingWin.eligibleCount || tickets.length,
+            winnerNumber: existingWin.winnerNumber,
+            winnerName: existingWin.winnerName,
+            winnerPhone: existingWin.winnerPhone || "",
+            winnerDocument: existingWin.winnerDocument || "",
+            winnerEmail: existingWin.winnerEmail || "",
+            winnerCity: existingWin.winnerCity || "",
+            eligibleCount: existingWin.eligibleCount || tickets.length,
               eligibleHash: existingWin.eligibleHash,
               actaHash: existingWin.actaHash,
               drawnAt: existingWin.drawnAt,
@@ -1002,6 +1032,9 @@ export async function executeOrResetDemoDraw(input: {
     winnerNumber: winner.number,
     winnerName: winner.buyerName,
     winnerPhone: winner.buyerPhone || "",
+    winnerDocument: winner.buyerDocument || "",
+    winnerEmail: winner.buyerEmail || "",
+    winnerCity: winner.buyerCity || raffle.city || "Colombia",
     eligibleCount: tickets.length,
     eligibleHash,
     actaHash,

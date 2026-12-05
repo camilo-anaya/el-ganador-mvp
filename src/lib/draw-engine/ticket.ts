@@ -154,7 +154,9 @@ export function generateWinnerTicket(params: {
   merchantName?: string;
   ticketPriceCop?: number;
   buyerName?: string;
+  buyerDocument?: string;
   buyerPhone?: string;
+  buyerEmail?: string;
   buyerCity?: string;
   actaHash?: string;
   isDemoSimulation?: boolean;
@@ -171,7 +173,9 @@ export function generateWinnerTicket(params: {
     merchantName,
     ticketPriceCop,
     buyerName: customBuyerName,
+    buyerDocument: customBuyerDoc,
     buyerPhone: customBuyerPhone,
+    buyerEmail: customBuyerEmail,
     buyerCity: customBuyerCity,
     actaHash,
     isDemoSimulation,
@@ -182,10 +186,26 @@ export function generateWinnerTicket(params: {
   const buyerIndex = (numVal * 7 + drawId.length) % SAMPLE_BUYERS.length;
   const sampleBuyer = SAMPLE_BUYERS[buyerIndex];
   const resolvedBuyerName = (customBuyerName || "").trim() || sampleBuyer.name;
-  const resolvedBuyerPhone = (customBuyerPhone || "").trim() || (customBuyerName ? "Verificado en sala en vivo" : sampleBuyer.phone);
+  const cleanCustomDoc = (customBuyerDoc || "").trim();
+  const formattedCustomDoc = cleanCustomDoc
+    ? cleanCustomDoc.toUpperCase().startsWith("C.C.")
+      ? cleanCustomDoc
+      : `C.C. ${cleanCustomDoc}`
+    : "";
+  const resolvedBuyerDoc = formattedCustomDoc || sampleBuyer.doc;
+  const resolvedBuyerPhone = (customBuyerPhone || "").trim() || sampleBuyer.phone;
   const resolvedBuyerCity = (customBuyerCity || "").trim() || sampleBuyer.city;
-  const resolvedBuyerDoc = customBuyerName ? "Titular Verificado en Simulación" : sampleBuyer.doc;
-  const resolvedBuyerEmail = customBuyerName ? "Participante registrado en vivo" : sampleBuyer.email;
+  const cleanCustomEmail = (customBuyerEmail || "").trim();
+  const derivedEmail = customBuyerName
+    ? `${customBuyerName
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, ".")
+        .replace(/^\.|\.$/g, "")
+        .slice(0, 18) || "participante"}@elganador.co`
+    : sampleBuyer.email;
+  const resolvedBuyerEmail = cleanCustomEmail || derivedEmail;
 
   // Folio consecutivo oficial de venta
   const saleNumber = 70000 + ((numVal * 83 + 1429) % 29999);
@@ -237,12 +257,12 @@ export function generateWinnerTicket(params: {
     buyerName: resolvedBuyerName,
     buyerNameMasked: customBuyerName ? resolvedBuyerName : maskName(resolvedBuyerName),
     buyerDocument: resolvedBuyerDoc,
-    buyerDocumentMasked: customBuyerName ? resolvedBuyerDoc : maskDocument(resolvedBuyerDoc),
+    buyerDocumentMasked: maskDocument(resolvedBuyerDoc),
     buyerPhone: resolvedBuyerPhone,
-    buyerPhoneMasked: customBuyerName ? resolvedBuyerPhone : maskPhone(resolvedBuyerPhone),
+    buyerPhoneMasked: maskPhone(resolvedBuyerPhone),
     buyerCity: resolvedBuyerCity,
     buyerEmail: resolvedBuyerEmail,
-    buyerEmailMasked: customBuyerName ? resolvedBuyerEmail : maskEmail(resolvedBuyerEmail),
+    buyerEmailMasked: maskEmail(resolvedBuyerEmail),
     habeasDataNotice: "Datos personales protegidos bajo la Ley 1581 de 2012 (Habeas Data). Enmascaramiento activo para salvaguardar la seguridad del ganador.",
     saleId,
     saleDate: saleDateFormatted,

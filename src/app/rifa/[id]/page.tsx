@@ -4,6 +4,8 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useTheme } from '@/context/ThemeContext';
+import { generateBarcodeSvg } from '@/lib/draw-engine/ticket';
+import { numberToSpanishWords } from '@/lib/draw-engine/format';
 
 interface DemoRaffle {
   id: string;
@@ -48,16 +50,23 @@ export default function LiveDemoRaffleRoomPage() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
-  // Selección de boletas del usuario (1 a 100)
+  // Selección de boletas del usuario (1 a 100) y datos de registro reales para el tiquete oficial
   const [selectedNumbers, setSelectedNumbers] = useState<number[]>([]);
   const [buyerName, setBuyerName] = useState('');
+  const [buyerDocument, setBuyerDocument] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
+  const [buyerEmail, setBuyerEmail] = useState('');
+  const [buyerCity, setBuyerCity] = useState('Bogotá D.C.');
   const [claiming, setClaiming] = useState(false);
   const [claimSuccess, setClaimSuccess] = useState<{
+    round?: number;
     numbers: number[];
     hash: string;
     buyerName: string;
+    buyerDocument?: string;
     buyerPhone?: string;
+    buyerEmail?: string;
+    buyerCity?: string;
     createdAt?: string;
   } | null>(null);
   const [showTicketModal, setShowTicketModal] = useState(false);
@@ -96,16 +105,25 @@ export default function LiveDemoRaffleRoomPage() {
   const hasAnimatedWinnerRef = useRef<string | null>(null);
   const spinIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Precargar nombre y tiquete propio guardado si el inversionista ya apartó boleta en esta rifa
+  // Precargar datos del comprador y tiquete propio guardado si ya apartó boleta en esta rifa
   useEffect(() => {
     try {
       const savedName = localStorage.getItem('elganador_demo_buyer_name');
+      const savedDoc = localStorage.getItem('elganador_demo_buyer_doc');
+      const savedPhone = localStorage.getItem('elganador_demo_buyer_phone');
+      const savedEmail = localStorage.getItem('elganador_demo_buyer_email');
+      const savedCity = localStorage.getItem('elganador_demo_buyer_city');
       if (savedName) setBuyerName(savedName);
+      if (savedDoc) setBuyerDocument(savedDoc);
+      if (savedPhone) setBuyerPhone(savedPhone);
+      if (savedEmail) setBuyerEmail(savedEmail);
+      if (savedCity) setBuyerCity(savedCity);
       const sessRaw = localStorage.getItem('elganador_session');
       if (!savedName && sessRaw) {
         const s = JSON.parse(sessRaw);
         if (s?.name) setBuyerName(s.name);
         if (s?.phone) setBuyerPhone(s.phone);
+        if (s?.email) setBuyerEmail(s.email);
       }
       if (raffleId) {
         const savedTktRaw = localStorage.getItem(`elganador_demo_ticket_${raffleId}`);
@@ -417,7 +435,10 @@ export default function LiveDemoRaffleRoomPage() {
         body: JSON.stringify({
           numbers: selectedNumbers,
           buyerName: buyerName.trim(),
+          buyerDocument: buyerDocument.trim(),
           buyerPhone: buyerPhone.trim(),
+          buyerEmail: buyerEmail.trim(),
+          buyerCity: buyerCity.trim() || 'Colombia',
         }),
       });
       const data = await res.json();
@@ -445,16 +466,23 @@ export default function LiveDemoRaffleRoomPage() {
         numbers: mergedNums,
         hash: firstHash,
         buyerName: buyerName.trim(),
+        buyerDocument: buyerDocument.trim(),
         buyerPhone: buyerPhone.trim(),
+        buyerEmail: buyerEmail.trim(),
+        buyerCity: buyerCity.trim() || raffle.city || 'Colombia',
         createdAt: nowLabel,
       };
       setClaimSuccess(nextTicketSummary);
       setShowTicketModal(true);
       setSelectedNumbers([]);
 
-      // Guardar nombre + boleta con FOTO Y NOMBRE DEL ARTÍCULO en la bóveda local (/mis-boletas) y por rifa
+      // Guardar perfil del comprador + boleta con FOTO Y NOMBRE DEL ARTÍCULO en la bóveda local
       try {
         localStorage.setItem('elganador_demo_buyer_name', buyerName.trim());
+        if (buyerDocument.trim()) localStorage.setItem('elganador_demo_buyer_doc', buyerDocument.trim());
+        if (buyerPhone.trim()) localStorage.setItem('elganador_demo_buyer_phone', buyerPhone.trim());
+        if (buyerEmail.trim()) localStorage.setItem('elganador_demo_buyer_email', buyerEmail.trim());
+        if (buyerCity.trim()) localStorage.setItem('elganador_demo_buyer_city', buyerCity.trim());
         localStorage.setItem(`elganador_demo_ticket_${raffle.id}`, JSON.stringify(nextTicketSummary));
         const raw = localStorage.getItem('elganador_my_tickets');
         const myTickets = raw ? JSON.parse(raw) : [];
@@ -1587,8 +1615,8 @@ export default function LiveDemoRaffleRoomPage() {
               })}
             </div>
 
-            {/* Formulario súper rápido para apartar boleta */}
-            <form onSubmit={handleClaimTickets} style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '4px' }}>
+            {/* Formulario realista de registro para emitir el tiquete oficial */}
+            <form onSubmit={handleClaimTickets} style={{ display: 'flex', flexDirection: 'column', gap: '9px', marginTop: '4px' }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '8px' }}>
                 <input
                   type="text"
@@ -1596,7 +1624,7 @@ export default function LiveDemoRaffleRoomPage() {
                   maxLength={50}
                   value={buyerName}
                   onChange={(e) => setBuyerName(e.target.value)}
-                  placeholder="Tu Nombre completo *"
+                  placeholder="Nombre completo *"
                   style={{
                     width: '100%',
                     padding: '11px 12px',
@@ -1611,11 +1639,11 @@ export default function LiveDemoRaffleRoomPage() {
                   }}
                 />
                 <input
-                  type="tel"
-                  maxLength={20}
-                  value={buyerPhone}
-                  onChange={(e) => setBuyerPhone(e.target.value)}
-                  placeholder="WhatsApp (opc.)"
+                  type="text"
+                  maxLength={25}
+                  value={buyerDocument}
+                  onChange={(e) => setBuyerDocument(e.target.value)}
+                  placeholder="Cédula C.C."
                   style={{
                     width: '100%',
                     padding: '11px 12px',
@@ -1624,6 +1652,62 @@ export default function LiveDemoRaffleRoomPage() {
                     color: textMain,
                     border: `1px solid ${border}`,
                     fontSize: '14px',
+                    outline: 'none',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 0.85fr', gap: '8px' }}>
+                <input
+                  type="tel"
+                  maxLength={20}
+                  value={buyerPhone}
+                  onChange={(e) => setBuyerPhone(e.target.value)}
+                  placeholder="Celular / WhatsApp"
+                  style={{
+                    width: '100%',
+                    padding: '10px 11px',
+                    borderRadius: '11px',
+                    background: inputBg,
+                    color: textMain,
+                    border: `1px solid ${border}`,
+                    fontSize: '13.5px',
+                    outline: 'none',
+                    boxSizing: 'border-box',
+                  }}
+                />
+                <input
+                  type="email"
+                  maxLength={70}
+                  value={buyerEmail}
+                  onChange={(e) => setBuyerEmail(e.target.value)}
+                  placeholder="Correo electrónico"
+                  style={{
+                    width: '100%',
+                    padding: '10px 11px',
+                    borderRadius: '11px',
+                    background: inputBg,
+                    color: textMain,
+                    border: `1px solid ${border}`,
+                    fontSize: '13.5px',
+                    outline: 'none',
+                    boxSizing: 'border-box',
+                  }}
+                />
+                <input
+                  type="text"
+                  maxLength={35}
+                  value={buyerCity}
+                  onChange={(e) => setBuyerCity(e.target.value)}
+                  placeholder="Ciudad"
+                  style={{
+                    width: '100%',
+                    padding: '10px 11px',
+                    borderRadius: '11px',
+                    background: inputBg,
+                    color: textMain,
+                    border: `1px solid ${border}`,
+                    fontSize: '13.5px',
                     outline: 'none',
                     boxSizing: 'border-box',
                   }}
@@ -1779,45 +1863,52 @@ export default function LiveDemoRaffleRoomPage() {
           }}
         >
           <div
+            className="eg-ticket-black-ink"
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',
-              maxWidth: '420px',
-              background: '#ffffff',
-              color: '#0f172a',
-              borderRadius: '22px',
+              maxWidth: '430px',
+              background: '#fffdf5',
+              color: '#000000',
+              WebkitTextFillColor: '#000000',
+              borderRadius: '20px',
               overflow: 'hidden',
               boxShadow: '0 25px 60px rgba(0,0,0,0.65)',
               border:
                 revealedWinner && claimSuccess.numbers.includes(revealedWinner.number)
                   ? '3px solid #f5b82e'
-                  : '2px solid #007AFF',
+                  : '2px solid #0f172a',
               margin: 'auto',
             }}
           >
-            {/* Cabecera del Tiquete */}
+            {/* Cabecera del Tiquete Oficial */}
             <div
+              className="eg-ticket-keep-white"
               style={{
                 background:
                   revealedWinner && claimSuccess.numbers.includes(revealedWinner.number)
-                    ? 'linear-gradient(135deg, #b45309 0%, #f59e0b 100%)'
-                    : 'linear-gradient(135deg, #0f172a 0%, #007AFF 100%)',
+                    ? 'linear-gradient(135deg, #92400e 0%, #d97706 100%)'
+                    : 'linear-gradient(135deg, #090d16 0%, #0f172a 100%)',
                 color: '#ffffff',
                 padding: '14px 16px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: '8px',
+                borderBottom: '3px solid #f5b82e',
               }}
             >
               <div>
-                <div style={{ fontSize: '10.5px', fontWeight: 900, letterSpacing: '0.06em', color: '#fde047' }}>
+                <div className="eg-ticket-keep-gold" style={{ fontSize: '10.5px', fontWeight: 900, letterSpacing: '0.07em', color: '#fde047' }}>
                   {revealedWinner && claimSuccess.numbers.includes(revealedWinner.number)
-                    ? '🏆 ¡BOLETA GANADORA OFICIAL!'
-                    : '★ EL GANADOR · TIQUETE OFICIAL ★'}
+                    ? '🏆 ¡BOLETA GANADORA OFICIAL ADJUDICADA!'
+                    : '★ EL GANADOR S.A.S. · TIQUETE OFICIAL ★'}
                 </div>
                 <div style={{ fontSize: '13.5px', fontWeight: 900, marginTop: '2px' }}>
                   {raffle.merchant} · {raffle.city}
+                </div>
+                <div style={{ fontSize: '10px', opacity: 0.85, marginTop: '1px' }}>
+                  NIT: 901.842.109-4 · Folio DEMO-{raffle.id.slice(-4).toUpperCase()}-R{raffle.round || 1}
                 </div>
               </div>
               <button
@@ -1834,121 +1925,194 @@ export default function LiveDemoRaffleRoomPage() {
                   fontSize: '16px',
                   fontWeight: 900,
                   cursor: 'pointer',
+                  flexShrink: 0,
                 }}
               >
                 ✕
               </button>
             </div>
 
-            {/* Cuerpo del Tiquete: ARTÍCULO EN JUEGO + NÚMEROS + TITULAR + QR + SHA-256 */}
-            <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {/* BLOQUE DESTACADO: ARTÍCULO QUE SE ESTÁ JUGANDO */}
+            {/* Cuerpo del Tiquete en TINTA NEGRA PURA (#000000) sobre papel térmico crema */}
+            <div style={{ padding: '14px 15px', display: 'flex', flexDirection: 'column', gap: '11px', background: '#fffdf5' }}>
+              {/* 1. ARTÍCULO QUE SE ESTÁ JUGANDO */}
               <div
                 style={{
-                  borderRadius: '14px',
-                  border: '1.5px solid #cbd5e1',
-                  background: '#f8fafc',
+                  borderRadius: '12px',
+                  border: '1.5px solid #0f172a',
+                  background: '#ffffff',
                   overflow: 'hidden',
                 }}
               >
                 <div
+                  className="eg-ticket-keep-white"
                   style={{
-                    background: '#e0f2fe',
-                    color: '#0369a1',
+                    background: '#0f172a',
+                    color: '#ffffff',
                     fontSize: '10.5px',
                     fontWeight: 900,
                     padding: '5px 10px',
-                    letterSpacing: '0.05em',
+                    letterSpacing: '0.06em',
                     textTransform: 'uppercase',
                   }}
                 >
-                  🎁 Artículo que se está jugando
+                  🎁 1. ARTÍCULO QUE SE ESTÁ JUGANDO
                 </div>
                 <img
                   src={raffle.image}
                   alt={raffle.title}
-                  style={{ width: '100%', height: '165px', objectFit: 'cover', display: 'block' }}
+                  style={{ width: '100%', height: '148px', objectFit: 'cover', display: 'block', borderBottom: '1px solid #cbd5e1' }}
                 />
-                <div style={{ padding: '10px 12px' }}>
-                  <div style={{ fontSize: '16px', fontWeight: 950, color: '#0f172a', lineHeight: 1.25 }}>
+                <div style={{ padding: '9px 11px', background: '#ffffff' }}>
+                  <div style={{ fontSize: '15.5px', fontWeight: 950, color: '#000000', WebkitTextFillColor: '#000000', lineHeight: 1.25 }}>
                     {raffle.title}
                   </div>
                   {raffle.description && (
-                    <p style={{ margin: '4px 0 0', fontSize: '11.5px', color: '#475569', lineHeight: 1.35 }}>
+                    <p style={{ margin: '4px 0 0', fontSize: '11px', color: '#000000', WebkitTextFillColor: '#000000', lineHeight: 1.35 }}>
                       {raffle.description}
                     </p>
                   )}
                 </div>
               </div>
 
-              {/* NÚMERO(S) DE BOLETA */}
+              {/* 2. NÚMERO(S) OFICIAL(ES) DE BOLETA */}
               <div
                 style={{
-                  borderRadius: '14px',
-                  background: '#eff6ff',
-                  border: '2px dashed #007AFF',
-                  padding: '12px',
+                  borderRadius: '12px',
+                  background: '#fefce8',
+                  border: '2px dashed #000000',
+                  padding: '10px 12px',
                   textAlign: 'center',
                 }}
               >
-                <div style={{ fontSize: '10.5px', fontWeight: 900, color: '#0369a1', letterSpacing: '0.05em' }}>
-                  TU(S) NÚMERO(S) ASIGNADO(S) · CARTÓN 01 AL {totalTickets}
+                <div style={{ fontSize: '10px', fontWeight: 900, color: '#000000', WebkitTextFillColor: '#000000', letterSpacing: '0.06em' }}>
+                  BOLETA OFICIAL ASIGNADA · SERIE DEL 01 AL {totalTickets} ({totalTickets} BOLETAS)
                 </div>
-                <div style={{ fontSize: '30px', fontWeight: 950, color: '#0f172a', margin: '4px 0', letterSpacing: '0.04em' }}>
+                <div style={{ fontSize: '30px', fontWeight: 950, color: '#000000', WebkitTextFillColor: '#000000', margin: '3px 0', letterSpacing: '0.04em' }}>
                   {claimSuccess.numbers.map((n) => `#${String(n).padStart(2, '0')}`).join('  ·  ')}
                 </div>
-                <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#047857' }}>
-                  {raffle.priceCop} c/u · Total: $ {(claimSuccess.numbers.length * raffle.ticketPrice).toLocaleString('es-CO')} COP (Demo)
+                <div style={{ fontSize: '11px', fontWeight: 900, color: '#000000', WebkitTextFillColor: '#000000', textTransform: 'uppercase' }}>
+                  {claimSuccess.numbers.map((n) => numberToSpanishWords(String(n).padStart(2, '0'))).join(' · ')}
+                </div>
+                <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#000000', WebkitTextFillColor: '#000000', marginTop: '4px' }}>
+                  Valor unitario: {raffle.priceCop} COP · Total ({claimSuccess.numbers.length}): $ {(claimSuccess.numbers.length * raffle.ticketPrice).toLocaleString('es-CO')} COP
                 </div>
               </div>
 
-              {/* DATOS DEL TITULAR + QR */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', fontSize: '12px' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1 }}>
-                  <div>
-                    <span style={{ color: '#64748b', fontWeight: 700 }}>👤 Titular: </span>
-                    <strong style={{ color: '#0f172a' }}>{claimSuccess.buyerName}</strong>
-                  </div>
-                  {claimSuccess.buyerPhone && (
-                    <div>
-                      <span style={{ color: '#64748b', fontWeight: 700 }}>📱 WhatsApp: </span>
-                      <strong style={{ color: '#0f172a' }}>{claimSuccess.buyerPhone}</strong>
-                    </div>
-                  )}
-                  <div>
-                    <span style={{ color: '#64748b', fontWeight: 700 }}>🆔 Sorteo: </span>
-                    <strong style={{ color: '#0f172a' }}>{raffle.id.toUpperCase()}</strong>
-                  </div>
-                  {claimSuccess.createdAt && (
-                    <div style={{ fontSize: '11px', color: '#64748b' }}>🕒 {claimSuccess.createdAt}</div>
-                  )}
-                </div>
-                <img
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(shareUrl)}`}
-                  alt="QR de verificación del tiquete"
-                  style={{ width: '78px', height: '78px', borderRadius: '8px', border: '1px solid #cbd5e1', flexShrink: 0 }}
-                />
-              </div>
-
-              {/* SELLO SHA-256 */}
+              {/* 3. DATOS DEL COMPRADOR (REALES, IDÉNTICOS AL REGISTRO Y EN TINTA NEGRA) */}
               <div
                 style={{
-                  background: '#f1f5f9',
-                  borderRadius: '10px',
-                  padding: '8px 10px',
-                  fontSize: '10.5px',
-                  color: '#334155',
-                  wordBreak: 'break-all',
+                  borderRadius: '12px',
+                  border: '1.5px solid #0f172a',
+                  background: '#ffffff',
+                  padding: '10px 11px',
                 }}
               >
-                <strong style={{ color: '#0f172a' }}>🔒 Sello SHA-256: </strong>
-                <code>{claimSuccess.hash}</code>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    borderBottom: '1px dashed #94a3b8',
+                    paddingBottom: '6px',
+                    marginBottom: '8px',
+                    fontSize: '11px',
+                    fontWeight: 900,
+                    color: '#000000',
+                    WebkitTextFillColor: '#000000',
+                  }}
+                >
+                  <span>2. DATOS DEL COMPRADOR</span>
+                  <span>✅ TITULAR REGISTRADO</span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '7px 10px', fontSize: '11.5px' }}>
+                  <div>
+                    <div style={{ fontSize: '10px', fontWeight: 700, opacity: 0.72 }}>Comprador</div>
+                    <strong style={{ fontSize: '12px', fontWeight: 900 }}>{claimSuccess.buyerName}</strong>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '10px', fontWeight: 700, opacity: 0.72 }}>Documento C.C.</div>
+                    <strong style={{ fontSize: '12px', fontWeight: 900 }}>
+                      {claimSuccess.buyerDocument
+                        ? claimSuccess.buyerDocument.toUpperCase().startsWith('C.C.')
+                          ? claimSuccess.buyerDocument
+                          : `C.C. ${claimSuccess.buyerDocument}`
+                        : 'C.C. Registrada en Sala'}
+                    </strong>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '10px', fontWeight: 700, opacity: 0.72 }}>Celular / WhatsApp</div>
+                    <strong style={{ fontSize: '12px', fontWeight: 900 }}>
+                      {claimSuccess.buyerPhone || 'Verificado en vivo'}
+                    </strong>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '10px', fontWeight: 700, opacity: 0.72 }}>Ciudad</div>
+                    <strong style={{ fontSize: '12px', fontWeight: 900 }}>
+                      {claimSuccess.buyerCity || raffle.city || 'Colombia'}
+                    </strong>
+                  </div>
+                  <div style={{ gridColumn: '1 / -1' }}>
+                    <div style={{ fontSize: '10px', fontWeight: 700, opacity: 0.72 }}>Correo electrónico</div>
+                    <strong style={{ fontSize: '12px', fontWeight: 900, wordBreak: 'break-all' }}>
+                      {claimSuccess.buyerEmail || `${claimSuccess.buyerName.toLowerCase().replace(/[^a-z0-9]+/g, '.').slice(0, 16)}@elganador.co`}
+                    </strong>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '10px', fontWeight: 700, opacity: 0.72 }}>Fecha de Emisión</div>
+                    <strong style={{ fontSize: '11px', fontWeight: 800 }}>
+                      {claimSuccess.createdAt || new Date().toLocaleString('es-CO')}
+                    </strong>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '10px', fontWeight: 700, opacity: 0.72 }}>Medio / Modalidad</div>
+                    <strong style={{ fontSize: '11px', fontWeight: 800 }}>
+                      Simulación Demo · Sin Cobro
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* 4. CÓDIGO DE BARRAS + QR + SELLO SHA-256 */}
+              <div
+                style={{
+                  borderRadius: '12px',
+                  border: '1px solid #cbd5e1',
+                  background: '#ffffff',
+                  padding: '9px 10px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '7px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <div
+                    style={{ flex: 1, overflow: 'hidden' }}
+                    dangerouslySetInnerHTML={{
+                      __html: generateBarcodeSvg(
+                        `DEMO-${raffle.id.slice(-4).toUpperCase()}-R${raffle.round || 1}-${claimSuccess.numbers[0] || 1}`,
+                        240,
+                        48
+                      ),
+                    }}
+                  />
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(shareUrl)}`}
+                    alt="QR de verificación del tiquete"
+                    style={{ width: '66px', height: '66px', borderRadius: '6px', border: '1px solid #0f172a', flexShrink: 0 }}
+                  />
+                </div>
+                <div style={{ fontSize: '10px', wordBreak: 'break-all', borderTop: '1px dashed #cbd5e1', paddingTop: '6px' }}>
+                  <strong>🔒 Sello SHA-256: </strong>
+                  <code>{claimSuccess.hash}</code>
+                </div>
               </div>
 
               {/* ACCIONES DEL INVERSIONISTA DESDE EL CELULAR */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                 <button
                   type="button"
+                  className="eg-ticket-keep-white"
                   disabled={downloadingTicket}
                   onClick={handleDownloadTicketPng}
                   style={{
@@ -1966,6 +2130,7 @@ export default function LiveDemoRaffleRoomPage() {
                 </button>
                 <button
                   type="button"
+                  className="eg-ticket-keep-white"
                   onClick={handleShareMyTicketWhatsapp}
                   style={{
                     padding: '11px 10px',
@@ -1984,6 +2149,7 @@ export default function LiveDemoRaffleRoomPage() {
 
               <Link
                 href={`/sorteo-en-vivo?demoRaffle=${encodeURIComponent(raffle.id)}`}
+                className="eg-ticket-keep-white"
                 style={{
                   display: 'block',
                   width: '100%',

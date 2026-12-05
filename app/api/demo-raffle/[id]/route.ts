@@ -47,6 +47,9 @@ export async function GET(
         winnerNumber: r.winnerNumber,
         winnerName: r.winnerName,
         winnerPhone: r.winnerPhone,
+        winnerDocument: r.winnerDocument || "",
+        winnerEmail: r.winnerEmail || "",
+        winnerCity: r.winnerCity || r.city || "Colombia",
         eligibleHash: r.eligibleHash,
         actaHash: r.actaHash,
         drawnAt: r.drawnAt,
@@ -58,8 +61,10 @@ export async function GET(
         round: t.round || r.round || 1,
         number: Number(t.number),
         buyerName: t.buyerName,
+        buyerDocument: t.buyerDocument || "",
         buyerPhone: t.buyerPhone,
         buyerEmail: t.buyerEmail,
+        buyerCity: t.buyerCity || r.city || "Colombia",
         ticketHash: t.ticketHash,
         createdAt: t.createdAt,
       })),
@@ -80,8 +85,10 @@ export async function POST(
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
 
     const buyerName = typeof body.buyerName === "string" ? body.buyerName.trim().slice(0, 60) : "";
+    const buyerDocument = typeof body.buyerDocument === "string" ? body.buyerDocument.trim().slice(0, 30) : "";
     const buyerPhone = typeof body.buyerPhone === "string" ? body.buyerPhone.trim().slice(0, 25) : "";
     const buyerEmail = typeof body.buyerEmail === "string" ? body.buyerEmail.trim().slice(0, 80) : "";
+    const buyerCity = typeof body.buyerCity === "string" ? body.buyerCity.trim().slice(0, 40) : "";
     const rawNumbers = Array.isArray(body.numbers) ? body.numbers : [body.number];
 
     if (buyerName.length < 2) {
@@ -92,8 +99,10 @@ export async function POST(
       raffleId: cleanId,
       numbers: rawNumbers.map((n) => Number(n)),
       buyerName,
+      buyerDocument,
       buyerPhone,
       buyerEmail,
+      buyerCity,
     });
 
     if (!result.ok) {

@@ -23397,3 +23397,66 @@ html.light .story-custom-colored-text,
   -webkit-text-fill-color: var(--story-text-c, #ffffff) !important;
   opacity: 1 !important;
 }
+
+/* ==========================================================================
+   BLINDAJE DE TINTA NEGRA EN TIQUETES OFICIALES (NUNCA TEXTO BLANCO SOBRE BLANCO)
+   ========================================================================== */
+.eg-ticket-black-ink,
+html[data-theme='dark'] .eg-ticket-black-ink,
+[data-theme='dark'] .eg-ticket-black-ink,
+html.dark .eg-ticket-black-ink,
+html[data-theme='light'] .eg-ticket-black-ink,
+.eg-ticket-black-ink div,
+.eg-ticket-black-ink p,
+.eg-ticket-black-ink span,
+.eg-ticket-black-ink strong,
+.eg-ticket-black-ink b,
+.eg-ticket-black-ink small,
+.eg-ticket-black-ink code,
+.eg-ticket-black-ink li,
+html[data-theme='dark'] .eg-ticket-black-ink div,
+html[data-theme='dark'] .eg-ticket-black-ink p,
+html[data-theme='dark'] .eg-ticket-black-ink span,
+html[data-theme='dark'] .eg-ticket-black-ink strong,
+html[data-theme='dark'] .eg-ticket-black-ink b,
+html[data-theme='dark'] .eg-ticket-black-ink small,
+html[data-theme='dark'] .eg-ticket-black-ink code,
+html[data-theme='dark'] .eg-ticket-black-ink li {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+}
+
+.eg-ticket-black-ink .ticketBrandPill,
+html[data-theme='dark'] .eg-ticket-black-ink .ticketBrandPill {
+  background: #000000 !important;
+  color: #f0ce71 !important;
+  -webkit-text-fill-color: #f0ce71 !important;
+}
+
+.eg-ticket-black-ink .ticketPrizeBadge,
+html[data-theme='dark'] .eg-ticket-black-ink .ticketPrizeBadge {
+  background: #16a34a !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+.eg-ticket-black-ink .ticketPrivateNoticePill,
+html[data-theme='dark'] .eg-ticket-black-ink .ticketPrivateNoticePill {
+  background: #991b1b !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+.eg-ticket-black-ink .eg-ticket-keep-white,
+html[data-theme='dark'] .eg-ticket-black-ink .eg-ticket-keep-white,
+.eg-ticket-black-ink .eg-ticket-keep-white *,
+html[data-theme='dark'] .eg-ticket-black-ink .eg-ticket-keep-white * {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+.eg-ticket-black-ink .eg-ticket-keep-gold,
+html[data-theme='dark'] .eg-ticket-black-ink .eg-ticket-keep-gold {
+  color: #fde047 !important;
+  -webkit-text-fill-color: #fde047 !important;
+}

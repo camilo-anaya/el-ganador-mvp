@@ -1352,14 +1352,16 @@ export default function LiveDrawDemoPage() {
               playDemo({
                 selected: winStr,
                 winnerName: winObj.name,
+                winnerDocument: r.winnerDocument || "",
                 winnerPhone: winObj.phone,
+                winnerEmail: r.winnerEmail || "",
                 actaHash: r.actaHash,
                 raffleTitle: r.title,
                 prizeImage: r.image,
                 prizeDescription: r.description,
                 merchantName: r.merchant,
                 ticketPriceCop: Number(r.ticketPrice || 10000),
-                buyerCity: r.city,
+                buyerCity: r.winnerCity || r.city,
                 cartonSizeOverride: total,
                 syncOffsetSec,
               });
@@ -1376,8 +1378,10 @@ export default function LiveDrawDemoPage() {
                 merchantName: r.merchant,
                 ticketPriceCop: Number(r.ticketPrice || 10000),
                 buyerName: winObj.name,
+                buyerDocument: r.winnerDocument || "",
                 buyerPhone: winObj.phone,
-                buyerCity: r.city,
+                buyerEmail: r.winnerEmail || "",
+                buyerCity: r.winnerCity || r.city,
                 actaHash: r.actaHash,
                 isDemoSimulation: true,
               });
@@ -1492,14 +1496,16 @@ export default function LiveDrawDemoPage() {
               playDemo({
                 selected: winStr,
                 winnerName: r.winnerName || "Ganador Verificado",
+                winnerDocument: r.winnerDocument || "",
                 winnerPhone: r.winnerPhone || "",
+                winnerEmail: r.winnerEmail || "",
                 actaHash: r.actaHash,
                 raffleTitle: r.title,
                 prizeImage: r.image,
                 prizeDescription: r.description,
                 merchantName: r.merchant,
                 ticketPriceCop: Number(r.ticketPrice || 10000),
-                buyerCity: r.city,
+                buyerCity: r.winnerCity || r.city,
                 cartonSizeOverride: total,
                 syncOffsetSec: Math.max(0, Math.min(43, ageMs / 1000)),
               });
@@ -2141,7 +2147,9 @@ export default function LiveDrawDemoPage() {
     forcedSelection?: {
       selected: string;
       winnerName?: string;
+      winnerDocument?: string;
       winnerPhone?: string;
+      winnerEmail?: string;
       actaHash?: string;
       raffleTitle?: string;
       prizeImage?: string;
@@ -2290,7 +2298,9 @@ export default function LiveDrawDemoPage() {
       merchantName: forcedSelection?.merchantName || linkedDemoRaffle?.merchant || activeDraw?.admin || "El Ganador Oficial",
       ticketPriceCop: forcedSelection?.ticketPriceCop || linkedDemoRaffle?.ticketPrice || activeUnitPrice,
       buyerName: forcedSelection?.winnerName,
+      buyerDocument: forcedSelection?.winnerDocument,
       buyerPhone: forcedSelection?.winnerPhone,
+      buyerEmail: forcedSelection?.winnerEmail,
       buyerCity: forcedSelection?.buyerCity || linkedDemoRaffle?.city,
       actaHash: forcedSelection?.actaHash,
       isDemoSimulation: Boolean(linkedDemoRaffle || forcedSelection?.actaHash),
@@ -2971,7 +2981,9 @@ export default function LiveDrawDemoPage() {
   function playDemo(forcedServerWinner?: {
     selected: string;
     winnerName?: string;
+    winnerDocument?: string;
     winnerPhone?: string;
+    winnerEmail?: string;
     actaHash?: string;
     raffleTitle?: string;
     prizeImage?: string;
@@ -3081,9 +3093,16 @@ export default function LiveDrawDemoPage() {
             forced = {
               selected: winFormatted,
               winnerName: drawData.winnerName || "Ganador Verificado",
+              winnerDocument: drawData.winnerDocument || "",
               winnerPhone: drawData.winnerPhone || "",
+              winnerEmail: drawData.winnerEmail || "",
+              buyerCity: drawData.winnerCity || linkedDemoRaffle.city,
               actaHash: actaH,
               raffleTitle: linkedDemoRaffle.title,
+              prizeImage: linkedDemoRaffle.image,
+              prizeDescription: linkedDemoRaffle.description,
+              merchantName: linkedDemoRaffle.merchant,
+              ticketPriceCop: linkedDemoRaffle.ticketPrice,
             };
             setLinkedDemoWinner({
               number: winFormatted,
@@ -5966,7 +5985,7 @@ export default function LiveDrawDemoPage() {
             )}
 
             {/* COMPROBANTE TÉRMICO CONFORME A LA NORMATIVA DE COLJUEGOS (LEY 643 DE 2001) */}
-            <div className={`ticketThermalSlip ${ticketViewMode === "private" ? "slipPrivateMode" : ""}`} id="printableTicketSlip">
+            <div className={`ticketThermalSlip eg-ticket-black-ink ${ticketViewMode === "private" ? "slipPrivateMode" : ""}`} id="printableTicketSlip">
               <div className="ticketSawtoothTop" aria-hidden="true" />
               {ticketViewMode === "private" && (
                 <div className="ticketPrivateNoticePill">
