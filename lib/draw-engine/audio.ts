@@ -82,6 +82,8 @@ class NativeDrawAudioEngine {
   private lastAudioTimeSec = 0;
   private lastAudioSampleWallMs = 0;
   private currentRunVoiceEmbedded = false;
+  private activeMode: SequenceMode = "balotas";
+  private isAudioBlocked = false;
   private listeners = new Set<StatusListener>();
 
   onStatusChange(fn: StatusListener): () => void {
@@ -174,7 +176,9 @@ class NativeDrawAudioEngine {
 
     const safeOffset = Math.max(0, offsetSec);
     const now = performance.now();
+    this.activeMode = mode;
     this.isSequenceActive = true;
+    this.isAudioBlocked = false;
     this.wallStartMs = now - safeOffset * 1000;
     this.lastAudioTimeSec = safeOffset;
     this.lastAudioSampleWallMs = now;
@@ -222,43 +226,98 @@ class NativeDrawAudioEngine {
         this.pauseOthersExcept(el);
         if (p && typeof p.then === "function") {
           p.then(() => {
+            this.isAudioBlocked = false;
             this.currentRunVoiceEmbedded = true;
             if (!this.isMuted) {
-              this.emitStatus("playing", "🔊 Sorteo oficial reanudado con sonido sincronizado");
+              this.emitStatus("playing", "🔊 Sorteo oficial en vivo con sonido sincronizado");
             }
           }).catch(() => {
-            this.emitStatus(
-              "testing",
-              "🛡️ Sorteo en curso blindado tras recarga · Toca cualquier parte para reactivar el audio"
-            );
-            const unlockOnce = () => {
-              window.removeEventListener("pointerdown", unlockOnce);
-              window.removeEventListener("touchstart", unlockOnce);
-              if (!this.isSequenceActive) return;
-              const secNow = Math.max(0, (performance.now() - this.wallStartMs) / 1000);
-              if (secNow >= totalDur - 0.2) return;
-              forceApplePlaybackAudioSession();
-              if (el.readyState >= 1) {
-                try {
-                  el.currentTime = secNow;
-                } catch {}
-              }
-              el.muted = this.isMuted;
-              el.play()
-                .then(() => {
-                  this.currentRunVoiceEmbedded = true;
-                  this.emitStatus("playing", "🔊 Sonido oficial sincronizado");
-                })
-                .catch(() => {});
-            };
-            window.addEventListener("pointerdown", unlockOnce, { once: true });
-            window.addEventListener("touchstart", unlockOnce, { once: true });
+            this.armAutoplayBlockedUnlock();
           });
         }
-      } catch {}
+      } catch {
+        this.armAutoplayBlockedUnlock();
+      }
     };
 
     seekAndPlay();
+  }
+
+  private armAutoplayBlockedUnlock(): void {
+    if (typeof window === "undefined" || !this.isSequenceActive) return;
+    this.isAudioBlocked = true;
+    this.emitStatus(
+      "blocked",
+      "🔊 Toca cualquier parte de la pantalla para activar el sonido en vivo sincronizado"
+    );
+    const unlockOnce = () => {
+      window.removeEventListener("pointerdown", unlockOnce);
+      window.removeEventListener("touchstart", unlockOnce);
+      window.removeEventListener("click", unlockOnce);
+      this.resumeBlockedPlayback();
+    };
+    window.addEventListener("pointerdown", unlockOnce, { once: true });
+    window.addEventListener("touchstart", unlockOnce, { once: true });
+    window.addEventListener("click", unlockOnce, { once: true });
+  }
+
+  /**
+   * Reanuda y sincroniza al milisegundo exacto el audio si el navegador móvil (Safari iOS / Chrome)
+   * lo bloqueó al iniciar automáticamente por temporizador.
+   */
+  resumeBlockedPlayback(): void {
+    if (typeof window === "undefined" || !this.isSequenceActive) return;
+    const totalDur =
+      this.activeMode === "balotas" ? BALOTAS_TIMELINE.TOTAL_DURATION : RULETA_TIMELINE.TOTAL_DURATION;
+    const secNow = Math.max(0, (performance.now() - this.wallStartMs) / 1000);
+    if (secNow >= totalDur - 0.2) return;
+
+    forceApplePlaybackAudioSession();
+    this.isMuted = false;
+
+    const primarySrc =
+      this.activeMode === "balotas"
+        ? "/audio/master-balotas-v6.m4a?v=fv9"
+        : "/audio/master-ruleta-v9.m4a?v=fv12";
+    const el =
+      this.activeMasterEl ??
+      (this.activeMode === "balotas" ? this.bank.balotas : this.bank.ruleta) ??
+      new Audio(primarySrc);
+    configureInlineAudioElement(el);
+    this.activeMasterEl = el;
+    el.muted = false;
+    el.volume = 1.0;
+
+    if (el.readyState >= 1) {
+      try {
+        el.currentTime = secNow;
+      } catch {}
+    } else {
+      el.addEventListener(
+        "loadedmetadata",
+        () => {
+          const latestSec = Math.max(0, (performance.now() - this.wallStartMs) / 1000);
+          if (latestSec < totalDur - 0.2) {
+            try {
+              el.currentTime = latestSec;
+            } catch {}
+          }
+        },
+        { once: true }
+      );
+    }
+
+    try {
+      const p = el.play();
+      this.pauseOthersExcept(el);
+      if (p && typeof p.then === "function") {
+        p.then(() => {
+          this.isAudioBlocked = false;
+          this.currentRunVoiceEmbedded = true;
+          this.emitStatus("playing", "🔊 Sonido oficial sincronizado en vivo");
+        }).catch(() => {});
+      }
+    } catch {}
   }
 
   /**
@@ -308,7 +367,9 @@ class NativeDrawAudioEngine {
     forceApplePlaybackAudioSession();
 
     const now = performance.now();
+    this.activeMode = mode;
     this.isSequenceActive = true;
+    this.isAudioBlocked = false;
     this.wallStartMs = now;
     this.lastAudioTimeSec = 0;
     this.lastAudioSampleWallMs = now;
@@ -346,13 +407,20 @@ class NativeDrawAudioEngine {
 
       if (p && typeof p.then === "function") {
         p.then(() => {
+          this.isAudioBlocked = false;
           this.currentRunVoiceEmbedded = true;
           if (!this.isMuted) {
             this.emitStatus("playing", "🔊 Sonido oficial en vivo (compatible con Modo Silencio en iPhone)");
           }
         }).catch((err) => {
           this.currentRunVoiceEmbedded = false;
-          this.handleFallbackOrReportError(el, fallbackSrc, "playing", err);
+          const errName = (err as { name?: string })?.name || "";
+          if (errName === "NotAllowedError") {
+            this.armAutoplayBlockedUnlock();
+          } else {
+            this.handleFallbackOrReportError(el, fallbackSrc, "playing", err);
+            this.armAutoplayBlockedUnlock();
+          }
         });
       }
     } catch (err) {
@@ -459,8 +527,8 @@ class NativeDrawAudioEngine {
 
     if (el) {
       if (!el.paused && !el.ended && el.currentTime > 0.02) {
-        // Si tras una recarga el elemento aún no ha hecho seek al segundo real, mantener el reloj maestro
-        if (Math.abs(el.currentTime - wallElapsedSec) < 2.5) {
+        // Corrección fina de deriva (0.65s) para mantener varios celulares sincronizados casi al unísono
+        if (Math.abs(el.currentTime - wallElapsedSec) < 0.65) {
           this.lastAudioTimeSec = el.currentTime;
           this.lastAudioSampleWallMs = now;
           return el.currentTime;
@@ -506,6 +574,8 @@ class NativeDrawAudioEngine {
     }
     if (this.isMuted) {
       this.emitStatus("idle", "");
+    } else if (this.isSequenceActive && (this.isAudioBlocked || this.activeMasterEl?.paused)) {
+      this.resumeBlockedPlayback();
     } else if (this.activeMasterEl && !this.activeMasterEl.paused) {
       this.emitStatus("playing", "🔊 Sonido oficial en vivo");
     }

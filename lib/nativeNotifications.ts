@@ -43,6 +43,65 @@ export async function scheduleLiveDrawReminder(drawTitle: string, drawAt: Date |
   });
 }
 
+/**
+ * Programa alarma nativa exacta (allowWhileIdle + máxima importancia) al cumplirse el temporizador
+ * de una rifa en vivo. En app nativa instalada (Android/iOS), al tocar abre directo la Balotera 3D.
+ */
+export async function scheduleExactDemoDrawAlarm(
+  raffleId: string,
+  raffleTitle: string,
+  drawAtMs: number
+): Promise<boolean> {
+  if (!isNativeApp() || !drawAtMs || drawAtMs <= Date.now()) return false;
+  const targetUrl = `/sorteo-en-vivo?demoRaffle=${encodeURIComponent(raffleId)}&autoplay=1`;
+  try {
+    const granted = await ensureNativeNotificationPermission();
+    if (!granted) return false;
+    const { LocalNotifications } = await import("@capacitor/local-notifications");
+    try {
+      await LocalNotifications.createChannel({
+        id: "el-ganador-live-alarm",
+        name: "Sorteos en Vivo El Ganador",
+        description: "Alerta inmediata al comenzar la Balotera 3D en tiempo real",
+        importance: 5,
+        visibility: 1,
+        vibration: true,
+      });
+    } catch {}
+
+    // Registrar navegación automática al tocar la alerta nativa
+    try {
+      await LocalNotifications.addListener("localNotificationActionPerformed", (ev) => {
+        const u = ev?.notification?.extra?.url;
+        if (typeof u === "string" && u.startsWith("/") && typeof window !== "undefined") {
+          window.location.href = u;
+        }
+      });
+    } catch {}
+
+    const stableId = Math.abs(
+      raffleId.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 7)
+    ) % 2_000_000_000 + 1;
+
+    await LocalNotifications.cancel({ notifications: [{ id: stableId }] }).catch(() => {});
+    await LocalNotifications.schedule({
+      notifications: [
+        {
+          id: stableId,
+          title: `🎱 ¡EL SORTEO COMENZÓ EN VIVO!`,
+          body: `${raffleTitle} está jugando ahora mismo en la Balotera 3D. Toca para entrar.`,
+          channelId: "el-ganador-live-alarm",
+          schedule: { at: new Date(drawAtMs), allowWhileIdle: true },
+          extra: { url: targetUrl },
+        },
+      ],
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export interface NativeNotificationInput {
   title: string;
   body: string;

@@ -2,10 +2,11 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useTheme } from '@/context/ThemeContext';
 import { generateBarcodeSvg } from '@/lib/draw-engine/ticket';
 import { numberToSpanishWords } from '@/lib/draw-engine/format';
+import { scheduleExactDemoDrawAlarm } from '@/lib/nativeNotifications';
 
 interface DemoRaffle {
   id: string;
@@ -41,6 +42,7 @@ interface DemoTicket {
 
 export default function LiveDemoRaffleRoomPage() {
   const params = useParams();
+  const router = useRouter();
   const raffleId = String(params?.id || '').trim();
   const { theme } = useTheme();
   const isDark = theme === 'dark';
@@ -248,22 +250,42 @@ export default function LiveDemoRaffleRoomPage() {
           ) {
             autoRedirectedKeyRef.current = nextRaffle.actaHash;
             setAutoLaunchingNotice(true);
+            const targetUrl = `/sorteo-en-vivo?demoRaffle=${encodeURIComponent(nextRaffle.id)}&autoplay=1`;
             try {
               if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-                navigator.vibrate([200, 100, 200, 100, 400]);
+                navigator.vibrate([250, 120, 250, 120, 500]);
               }
               if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-                const n = new Notification(`🎱 ¡EL SORTEO COMENZÓ EN VIVO! (${nextRaffle.title})`, {
-                  body: 'Toca aquí para abrir la Balotera 3D ahora mismo y ver el ganador en tiempo real.',
-                  tag: `eg-draw-${nextRaffle.id}`,
+                const swPromise =
+                  'serviceWorker' in navigator
+                    ? navigator.serviceWorker.getRegistration().catch(() => undefined)
+                    : Promise.resolve(undefined);
+                void swPromise.then((reg) => {
+                  if (reg && typeof reg.showNotification === 'function') {
+                    return reg.showNotification(`🎱 ¡EL SORTEO COMENZÓ EN VIVO! (${nextRaffle.title})`, {
+                      body: 'Toca aquí para abrir nuestra Balotera 3D ahora mismo y ver el ganador.',
+                      icon: '/app-icon-192.png',
+                      badge: '/app-icon-192.png',
+                      tag: `eg-draw-${nextRaffle.id}`,
+                      requireInteraction: true,
+                      data: { url: targetUrl },
+                    });
+                  }
+                  try {
+                    const n = new Notification(`🎱 ¡EL SORTEO COMENZÓ EN VIVO! (${nextRaffle.title})`, {
+                      body: 'Toca aquí para abrir la Balotera 3D ahora mismo y ver el ganador en tiempo real.',
+                      tag: `eg-draw-${nextRaffle.id}`,
+                    });
+                    n.onclick = () => {
+                      window.focus();
+                      router.push(targetUrl);
+                    };
+                  } catch {}
                 });
-                n.onclick = () => {
-                  window.focus();
-                  window.location.href = `/sorteo-en-vivo?demoRaffle=${encodeURIComponent(nextRaffle.id)}&autoplay=1`;
-                };
               }
             } catch {}
-            window.location.href = `/sorteo-en-vivo?demoRaffle=${encodeURIComponent(nextRaffle.id)}&autoplay=1`;
+            // Usar navegación SPA (router.push) para conservar el desbloqueo de audio en Android/Chrome
+            router.push(targetUrl);
             return;
           }
 
@@ -293,6 +315,18 @@ export default function LiveDemoRaffleRoomPage() {
     if (typeof Notification !== 'undefined') {
       setNotifPerm(Notification.permission);
     }
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+    // Pre-cargar pista de audio de la Balotera en el primer toque para arranque sin retraso
+    const primeAudio = () => {
+      try {
+        const a = new Audio('/audio/master-balotas-v6.m4a?v=fv9');
+        a.preload = 'auto';
+        a.load();
+      } catch {}
+    };
+    window.addEventListener('pointerdown', primeAudio, { once: true, passive: true });
     loadRoom();
     const interval = setInterval(loadRoom, 2000);
     const onResume = () => {
@@ -305,12 +339,20 @@ export default function LiveDemoRaffleRoomPage() {
     window.addEventListener('pageshow', onResume);
     return () => {
       clearInterval(interval);
+      window.removeEventListener('pointerdown', primeAudio);
       window.removeEventListener('visibilitychange', onResume);
       window.removeEventListener('focus', onResume);
       window.removeEventListener('pageshow', onResume);
       if (spinIntervalRef.current) clearInterval(spinIntervalRef.current);
     };
   }, [loadRoom]);
+
+  // Programar alarma nativa exacta en app instalada (Capacitor Android/iOS) cuando haya temporizador activo
+  useEffect(() => {
+    if (raffle?.status === 'open' && typeof raffle?.scheduledDrawAtMs === 'number' && raffle.scheduledDrawAtMs > Date.now()) {
+      void scheduleExactDemoDrawAlarm(raffle.id, raffle.title, raffle.scheduledDrawAtMs);
+    }
+  }, [raffle?.id, raffle?.title, raffle?.status, raffle?.scheduledDrawAtMs]);
 
   // Mantener pantalla despierta (Wake Lock) + reloj 250ms + alerta exacta si se minimiza durante el temporizador
   useEffect(() => {
@@ -374,13 +416,11 @@ export default function LiveDemoRaffleRoomPage() {
         setAutoLaunchingNotice(true);
         void (async () => {
           await loadRoom();
-          if (typeof window !== 'undefined') {
-            window.location.href = `/sorteo-en-vivo?demoRaffle=${encodeURIComponent(raffle.id)}&autoplay=1`;
-          }
+          router.push(`/sorteo-en-vivo?demoRaffle=${encodeURIComponent(raffle.id)}&autoplay=1`);
         })();
       }
     }
-  }, [remainingTimerMs, raffle?.status, raffle?.id, raffle?.round, raffle?.scheduledDrawAtMs, tickets.length, loadRoom]);
+  }, [remainingTimerMs, raffle?.status, raffle?.id, raffle?.round, raffle?.scheduledDrawAtMs, tickets.length, loadRoom, router]);
 
   const takenMap = new Map<number, DemoTicket>();
   for (const t of tickets) {

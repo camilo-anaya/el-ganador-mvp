@@ -1553,6 +1553,7 @@ export default function LiveDrawDemoPage() {
     // Desbloqueo pasivo en el primer toque/click del usuario para evitar restricciones de autoplay en celulares
     const handleFirstGesture = () => {
       drawAudio.unlockAllAudio();
+      drawAudio.resumeBlockedPlayback();
       window.removeEventListener("pointerdown", handleFirstGesture);
       window.removeEventListener("touchstart", handleFirstGesture);
       window.removeEventListener("click", handleFirstGesture);
@@ -3723,6 +3724,34 @@ export default function LiveDrawDemoPage() {
             className={`liveDemoMachine ${mode === "ruleta" ? "modeWheel" : ""} ${phase === "spinning" ? "isSpinning" : ""} ${phase === "winner" ? "hasWinner" : ""} stage_${stage} ${isCinemaFullscreen ? "cinemaFullscreenActive" : ""}`}
           >
             {/* Stream HUD Superior: EN DIRECTO + Rating CRM + Control de Audio (MINIMIZABLE) */}
+            {phase === "spinning" && audioStatus.state === "blocked" && (
+              <button
+                type="button"
+                onClick={() => {
+                  drawAudio.resumeBlockedPlayback();
+                  setIsMuted(false);
+                }}
+                style={{
+                  position: "absolute",
+                  top: "62px",
+                  left: "50%",
+                  transform: "translateX(-50%)",
+                  zIndex: 95,
+                  padding: "11px 18px",
+                  borderRadius: "999px",
+                  border: "2px solid #fde047",
+                  background: "linear-gradient(135deg, #f59e0b 0%, #dc2626 100%)",
+                  color: "#ffffff",
+                  fontWeight: 950,
+                  fontSize: "13px",
+                  boxShadow: "0 8px 26px rgba(245, 158, 11, 0.55)",
+                  cursor: "pointer",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                🔊 TOCA AQUÍ PARA ACTIVAR EL SONIDO EN VIVO
+              </button>
+            )}
             <div className={`cinemaStageTopHud ${isHudCollapsed ? "isCollapsed" : ""}`}>
               {isHudCollapsed ? (
                 <button
