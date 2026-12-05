@@ -6,6 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useTheme } from '@/context/ThemeContext';
 import { generateBarcodeSvg } from '@/lib/draw-engine/ticket';
 import { numberToSpanishWords } from '@/lib/draw-engine/format';
+import { drawAudio } from '@/lib/draw-engine/audio';
 import { scheduleExactDemoDrawAlarm } from '@/lib/nativeNotifications';
 
 interface DemoRaffle {
@@ -100,6 +101,7 @@ export default function LiveDemoRaffleRoomPage() {
   const [resettingRaffle, setResettingRaffle] = useState<boolean>(false);
   const [resetToast, setResetToast] = useState<string>('');
   const [notifPerm, setNotifPerm] = useState<string>('default');
+  const [audioPrimed, setAudioPrimed] = useState<boolean>(false);
   const [autoLaunchingNotice, setAutoLaunchingNotice] = useState<boolean>(false);
   const autoRedirectedKeyRef = useRef<string | null>(null);
   const lastRoundSeenRef = useRef<number | null>(null);
@@ -318,15 +320,17 @@ export default function LiveDemoRaffleRoomPage() {
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
-    // Pre-cargar pista de audio de la Balotera en el primer toque para arranque sin retraso
+    // Desbloquear la instancia persistente de audio en iPhone (iOS Safari AVPlayer) en el primer toque real
+    // Sobrevive a la transición SPA hacia /sorteo-en-vivo para que iPhone suene automáticamente al llegar a 00:00
     const primeAudio = () => {
       try {
-        const a = new Audio('/audio/master-balotas-v6.m4a?v=fv9');
-        a.preload = 'auto';
-        a.load();
+        drawAudio.primeForIphone();
+        setAudioPrimed(true);
       } catch {}
     };
-    window.addEventListener('pointerdown', primeAudio, { once: true, passive: true });
+    window.addEventListener('pointerdown', primeAudio, { passive: true });
+    window.addEventListener('touchstart', primeAudio, { passive: true });
+    window.addEventListener('click', primeAudio, { passive: true });
     loadRoom();
     const interval = setInterval(loadRoom, 2000);
     const onResume = () => {
@@ -340,6 +344,8 @@ export default function LiveDemoRaffleRoomPage() {
     return () => {
       clearInterval(interval);
       window.removeEventListener('pointerdown', primeAudio);
+      window.removeEventListener('touchstart', primeAudio);
+      window.removeEventListener('click', primeAudio);
       window.removeEventListener('visibilitychange', onResume);
       window.removeEventListener('focus', onResume);
       window.removeEventListener('pageshow', onResume);
@@ -1189,6 +1195,30 @@ export default function LiveDemoRaffleRoomPage() {
                     : 'Al llegar a 00:00 se abrirá y jugará automáticamente nuestra Balotera 3D al mismo tiempo en todos los celulares.'}
                 </div>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center', marginTop: '2px' }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      drawAudio.primeForIphone();
+                      drawAudio.playQuickSoundCheck();
+                      setAudioPrimed(true);
+                    }}
+                    style={{
+                      padding: '7px 12px',
+                      borderRadius: '9px',
+                      border: audioPrimed
+                        ? '1px solid rgba(52,211,153,0.75)'
+                        : '1.5px solid #fde047',
+                      background: audioPrimed
+                        ? 'rgba(16,185,129,0.28)'
+                        : 'rgba(245,158,11,0.32)',
+                      color: audioPrimed ? '#6ee7b7' : '#fef08a',
+                      fontWeight: 900,
+                      fontSize: '11.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {audioPrimed ? '🔊 Sonido iPhone/Android Listo ✓' : '🔊 Activar Audio (iPhone/Android)'}
+                  </button>
                   {notifPerm !== 'granted' && (
                     <button
                       type="button"
@@ -1459,6 +1489,10 @@ export default function LiveDemoRaffleRoomPage() {
               </p>
               <Link
                 href={`/sorteo-en-vivo?demoRaffle=${encodeURIComponent(raffle.id)}`}
+                onClick={() => {
+                  drawAudio.primeForIphone();
+                  setAudioPrimed(true);
+                }}
                 style={{
                   display: 'inline-block',
                   width: '100%',

@@ -1,36 +1,39 @@
-// Motor Maestro de Audio Nativo para El Ganador (v5.0 — Apple iOS Native M4A/AAC + AVPlayer Hardware Playback)
+// Motor Maestro de Audio Nativo para El Ganador (v6.0 — iPhone Persistent AVPlayer Singleton + Sync)
 //
-// ¿POR QUÉ EN ANDROID SONABA v4.0 Y EN IPHONE NO SE ESCUCHABA?
-// - Apple iOS clasifica `Web Audio API` (`AudioContext`) bajo `AVAudioSessionCategoryAmbient`: cuando el interruptor
-//   físico lateral del iPhone (o el Botón de Acción) está en Modo Silencio, iOS silencia el `AudioContext` al 0%.
-// - En cambio, un elemento HTML5 `<audio playsInline>` real en el DOM que reproduce un archivo multimedia estático
-//   nativo de Apple (`.m4a` AAC-LC 44.1 kHz `faststart`, servido con HTTP 206 Partial Content) utiliza el motor de
-//   hardware `AVPlayer` bajo `AVAudioSessionCategoryPlayback` — el mismo canal que usan YouTube, Instagram y las
-//   notas de voz de WhatsApp, que IGNORA el interruptor de silencio del iPhone y suena por el altavoz principal.
-// - Adicionalmente, en iOS 17/18 se activa explícitamente `navigator.audioSession.type = "playback"`.
-// - CERO URLs `blob:` (100% compatible con Safari iOS, Chrome iOS `CriOS`, Google App `GSA`, WebViews y Android).
+// ¿POR QUÉ ANTES SONABA EN ANDROID Y NO EN IPHONE AL ARRANCAR EL JUEGO?
+// 1. En Apple iOS Safari / WebKit, el desbloqueo de audio es POR INSTANCIA de elemento `<audio>`,
+//    NO global de la página como en Chrome Android.
+// 2. Si el usuario tocaba en `/rifa/[id]` y luego navegaba a `/sorteo-en-vivo`, los `<audio>` nuevos
+//    que se montaban en `/sorteo-en-vivo` nacían BLOQUEADOS por iOS.
+// 3. Además, `el.load()` NO desbloquea un `<audio>` en iPhone: es obligatorio ejecutar `el.play()`
+//    silenciado (`muted = true`) dentro de un gesto táctil real, pausarlo y dejarlo vivo en un
+//    contenedor singleton adjunto a `document.body` que SOBREVIVE a las transiciones de ruta SPA.
+// 4. Con este singleton persistente (`globalThis.__egPersistentAudioBank`), el primer toque en
+//    `/rifa/[id]` (al escoger una balota o activar el temporizador) desbloquea definitivamente
+//    el elemento exacto de `master-balotas-v6.m4a` en `AVPlayer` (`AVAudioSessionCategoryPlayback`,
+//    que incluso ignora el interruptor físico de silencio del iPhone en iOS 17/18).
 
 export type SequenceMode = "balotas" | "ruleta";
 
 export const BALOTAS_TIMELINE = {
-  PREAMBULO_START: 0.0,   // "Damas y caballeros, bienvenidos al sorteo oficial de El Ganador. Círculo Dorado en línea. El sorteo oficial comenzará..." (0s a 12.50s)
-  COUNTDOWN_START: 12.50, // 5, 4, 3, 2, 1 (12.50s a 17.50s)
-  JUEGA_START: 17.50,     // ¡JUEGA! (17.50s a 18.50s)
-  MIXING_START: 18.50,    // Agitación en El Círculo Dorado (18.50s a 33.50s — 15 segundos)
-  SUCTION_START: 33.50,   // Succión por tubo de vacío (33.50s a 43.50s — 10 segundos)
-  SLOWDOWN_START: 43.50,  // Desaceleración y encaje mecánico (43.50s a 46.33s — 2.83 segundos)
-  REVEAL_START: 46.33,    // Fanfarria + Voz oficial de ganador (46.33s a 52.33s)
+  PREAMBULO_START: 0.0,
+  COUNTDOWN_START: 12.50,
+  JUEGA_START: 17.50,
+  MIXING_START: 18.50,
+  SUCTION_START: 33.50,
+  SLOWDOWN_START: 43.50,
+  REVEAL_START: 46.33,
   TOTAL_DURATION: 52.33,
 } as const;
 
 export const RULETA_TIMELINE = {
-  PREAMBULO_START: 0.0,   // "Damas y caballeros, bienvenidos al sorteo oficial de El Ganador. Círculo Dorado en línea..." (0s a 12.50s)
-  COUNTDOWN_START: 12.50, // 5, 4, 3, 2, 1 (12.50s a 17.50s)
-  JUEGA_START: 17.50,     // ¡JUEGA! (17.50s a 18.50s)
-  SPIN_START: 18.50,      // Giro a velocidad viva (crucero) de 20.0s (18.50s a 38.50s — andando)
-  SLOWDOWN_START: 38.50,  // Desaceleración progresiva y suave de 20.0s (38.50s a 58.50s — deteniéndose)
-  SPIN_END: 58.50,        // Parada suave total (0.00°/s) en el centro exacto del número ganador
-  REVEAL_START: 58.85,    // Anuncio del ganador + fanfarria SOLO después de detenerse por completo
+  PREAMBULO_START: 0.0,
+  COUNTDOWN_START: 12.50,
+  JUEGA_START: 17.50,
+  SPIN_START: 18.50,
+  SLOWDOWN_START: 38.50,
+  SPIN_END: 58.50,
+  REVEAL_START: 58.85,
   TOTAL_DURATION: 64.70,
 } as const;
 
@@ -47,6 +50,31 @@ export type AudioStatusSnapshot = {
 };
 
 type StatusListener = (status: AudioStatusSnapshot) => void;
+
+type PersistentGlobalBank = {
+  container: HTMLDivElement;
+  balotas: HTMLAudioElement;
+  ruleta: HTMLAudioElement;
+  test: HTMLAudioElement;
+  voice: HTMLAudioElement;
+  unlocked: WeakSet<HTMLAudioElement>;
+  audioCtx: AudioContext | null;
+};
+
+declare global {
+  var __egPersistentAudioBank: PersistentGlobalBank | undefined;
+}
+
+const AUDIO_SOURCES = {
+  balotasPrimary: "/audio/master-balotas-v6.m4a?v=fv9",
+  balotasFallback: "/audio/master-balotas-v6.wav?v=fv9",
+  ruletaPrimary: "/audio/master-ruleta-v9.m4a?v=fv12",
+  ruletaFallback: "/audio/master-ruleta-v9.wav?v=fv12",
+  testPrimary: "/audio/test-check-v5.m4a",
+  testFallback: "/audio/test-check-v5.wav",
+  voicePrimary: "/audio/felicidades-v5.m4a",
+  voiceFallback: "/audio/felicidades.mp3",
+} as const;
 
 function forceApplePlaybackAudioSession(): void {
   if (typeof navigator === "undefined") return;
@@ -67,6 +95,78 @@ function configureInlineAudioElement(el: HTMLAudioElement | null): void {
   (el as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
 }
 
+function createPersistentAudioTag(primarySrc: string, fallbackSrc: string, fallbackType: string): HTMLAudioElement {
+  const el = document.createElement("audio");
+  configureInlineAudioElement(el);
+  el.preload = "auto";
+  el.crossOrigin = "anonymous";
+
+  const s1 = document.createElement("source");
+  s1.src = primarySrc;
+  s1.type = "audio/mp4";
+  el.appendChild(s1);
+
+  const s2 = document.createElement("source");
+  s2.src = fallbackSrc;
+  s2.type = fallbackType;
+  el.appendChild(s2);
+
+  return el;
+}
+
+function getOrCreatePersistentBank(): PersistentGlobalBank | null {
+  if (typeof window === "undefined" || typeof document === "undefined" || !document.body) {
+    return null;
+  }
+  if (globalThis.__egPersistentAudioBank && document.body.contains(globalThis.__egPersistentAudioBank.container)) {
+    return globalThis.__egPersistentAudioBank;
+  }
+
+  const container = document.createElement("div");
+  container.id = "eg-persistent-iphone-audio-bank";
+  container.setAttribute("aria-hidden", "true");
+  container.style.cssText =
+    "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden;top:-10px;left:-10px;";
+
+  const balotas = createPersistentAudioTag(
+    AUDIO_SOURCES.balotasPrimary,
+    AUDIO_SOURCES.balotasFallback,
+    "audio/wav"
+  );
+  const ruleta = createPersistentAudioTag(
+    AUDIO_SOURCES.ruletaPrimary,
+    AUDIO_SOURCES.ruletaFallback,
+    "audio/wav"
+  );
+  const test = createPersistentAudioTag(
+    AUDIO_SOURCES.testPrimary,
+    AUDIO_SOURCES.testFallback,
+    "audio/wav"
+  );
+  const voice = createPersistentAudioTag(
+    AUDIO_SOURCES.voicePrimary,
+    AUDIO_SOURCES.voiceFallback,
+    "audio/mpeg"
+  );
+
+  container.appendChild(balotas);
+  container.appendChild(ruleta);
+  container.appendChild(test);
+  container.appendChild(voice);
+  document.body.appendChild(container);
+
+  globalThis.__egPersistentAudioBank = {
+    container,
+    balotas,
+    ruleta,
+    test,
+    voice,
+    unlocked: new WeakSet<HTMLAudioElement>(),
+    audioCtx: null,
+  };
+  return globalThis.__egPersistentAudioBank;
+}
+
 class NativeDrawAudioEngine {
   private bank: AudioMediaBank = {
     balotas: null,
@@ -84,6 +184,7 @@ class NativeDrawAudioEngine {
   private currentRunVoiceEmbedded = false;
   private activeMode: SequenceMode = "balotas";
   private isAudioBlocked = false;
+  private hasPrimedOnce = false;
   private listeners = new Set<StatusListener>();
 
   onStatusChange(fn: StatusListener): () => void {
@@ -101,7 +202,24 @@ class NativeDrawAudioEngine {
     }
   }
 
+  private resolveElement(kind: keyof AudioMediaBank): HTMLAudioElement | null {
+    const persistent = getOrCreatePersistentBank();
+    if (persistent) {
+      return persistent[kind];
+    }
+    return this.bank[kind];
+  }
+
   attachMediaBank(next: Partial<AudioMediaBank>): void {
+    // Inicializar siempre el banco singleton persistente de iPhone para sobrevivir a cambios de ruta
+    const persistent = getOrCreatePersistentBank();
+    if (persistent) {
+      this.bank.balotas = persistent.balotas;
+      this.bank.ruleta = persistent.ruleta;
+      this.bank.test = persistent.test;
+      this.bank.voice = persistent.voice;
+      return;
+    }
     if ("balotas" in next && next.balotas !== undefined) {
       this.bank.balotas = next.balotas;
       configureInlineAudioElement(this.bank.balotas);
@@ -120,33 +238,96 @@ class NativeDrawAudioEngine {
     }
   }
 
-  // Compatibilidad retroactiva en caso de llamadas legadas
   attachAudioElement(_el: HTMLAudioElement | null): void {}
 
+  isIphoneAudioPrimed(): boolean {
+    const persistent = getOrCreatePersistentBank();
+    if (!persistent) return this.hasPrimedOnce;
+    return persistent.unlocked.has(persistent.balotas) || this.hasPrimedOnce;
+  }
+
   /**
-   * Desbloquea y precarga todos los elementos de audio en el primer toque/gesto del usuario.
-   * Evita bloqueos de autoplay en Safari iOS, Chrome Android y WebViews.
+   * DESBLOQUEO REAL PARA IPHONE (iOS Safari / WebKit AVPlayer):
+   * Debe invocarse síncronamente dentro de CUALQUIER gesto táctil del usuario (tocar un número,
+   * pulsar botón de boleta, temporizador o entrar a Balotera).
+   * Reproduce 1 instante silenciado sobre las instancias persistentes para que Apple WebKit
+   * las marque como autorizadas de forma permanente durante toda la sesión SPA.
    */
-  unlockAllAudio(): void {
+  primeForIphone(): void {
     if (typeof window === "undefined") return;
     forceApplePlaybackAudioSession();
-    const all = [this.bank.balotas, this.bank.ruleta, this.bank.test, this.bank.voice];
-    for (const el of all) {
-      if (el) {
-        if (el.readyState === 0 || el.error) {
-          try {
-            el.load();
-          } catch {}
+
+    const persistent = getOrCreatePersistentBank();
+    if (!persistent) return;
+
+    // 1. Desbloquear AudioContext de WebKit con buffer silencioso de 1 muestra
+    try {
+      const AudioCtxCtor =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtxCtor) {
+        if (!persistent.audioCtx) {
+          persistent.audioCtx = new AudioCtxCtor();
         }
+        if (persistent.audioCtx.state === "suspended") {
+          void persistent.audioCtx.resume().catch(() => {});
+        }
+        const buf = persistent.audioCtx.createBuffer(1, 1, 22050);
+        const src = persistent.audioCtx.createBufferSource();
+        src.buffer = buf;
+        src.connect(persistent.audioCtx.destination);
+        src.start(0);
+      }
+    } catch {}
+
+    // 2. Desbloquear cada instancia persistente (<audio>) con play() síncrono silenciado
+    const targets: HTMLAudioElement[] = [persistent.balotas, persistent.voice, persistent.ruleta];
+    for (const el of targets) {
+      if (persistent.unlocked.has(el)) continue;
+      // No interrumpir si ya está sonando un sorteo activo
+      if (this.isSequenceActive && el === this.activeMasterEl && !el.paused) {
+        persistent.unlocked.add(el);
+        continue;
+      }
+      try {
+        el.muted = true;
+        el.volume = 0.01;
+        const p = el.play();
+        if (p && typeof p.then === "function") {
+          p.then(() => {
+            persistent.unlocked.add(el);
+            this.hasPrimedOnce = true;
+            // Pausar solo si no arrancó una secuencia en estos milisegundos
+            if (!this.isSequenceActive || el !== this.activeMasterEl) {
+              try {
+                el.pause();
+                el.currentTime = 0;
+              } catch {}
+            }
+            el.muted = this.isMuted;
+            el.volume = 1.0;
+          }).catch(() => {
+            el.muted = this.isMuted;
+            el.volume = 1.0;
+          });
+        }
+      } catch {
+        el.muted = this.isMuted;
+        el.volume = 1.0;
       }
     }
+  }
+
+  unlockAllAudio(): void {
+    this.primeForIphone();
   }
 
   prepareMode(mode: SequenceMode): void {
     if (typeof window === "undefined") return;
     forceApplePlaybackAudioSession();
-    const target = mode === "balotas" ? this.bank.balotas : this.bank.ruleta;
-    if (target && target !== this.activeMasterEl) {
+    const target = this.resolveElement(mode === "balotas" ? "balotas" : "ruleta");
+    const persistent = getOrCreatePersistentBank();
+    if (target && target !== this.activeMasterEl && (!persistent || !persistent.unlocked.has(target))) {
       try {
         if (target.readyState === 0 || target.error) {
           target.load();
@@ -156,7 +337,10 @@ class NativeDrawAudioEngine {
   }
 
   private pauseOthersExcept(keep: HTMLAudioElement | null): void {
-    const all = [this.bank.balotas, this.bank.ruleta, this.bank.test, this.bank.voice];
+    const persistent = getOrCreatePersistentBank();
+    const all = persistent
+      ? [persistent.balotas, persistent.ruleta, persistent.test, persistent.voice]
+      : [this.bank.balotas, this.bank.ruleta, this.bank.test, this.bank.voice];
     for (const el of all) {
       if (el && el !== keep) {
         try {
@@ -167,8 +351,9 @@ class NativeDrawAudioEngine {
   }
 
   /**
-   * Reanuda la pista maestra desde un segundo exacto `offsetSec` cuando la página se recarga
-   * en medio de un sorteo oficial en curso, sin detener jamás el reloj del sorteo.
+   * Reanuda o arranca la pista maestra desde un segundo exacto `offsetSec` sincronizado con servidor.
+   * En iPhone llama primero `play()` y luego realiza el `seek` dentro de `.then()` para evitar
+   * bloqueos de `AVPlayer` al buscar posición antes de iniciar reproducción.
    */
   resumeSequenceAt(mode: SequenceMode, offsetSec: number): void {
     if (typeof window === "undefined") return;
@@ -191,56 +376,38 @@ class NativeDrawAudioEngine {
     }
 
     const primarySrc =
-      mode === "balotas" ? "/audio/master-balotas-v6.m4a?v=fv9" : "/audio/master-ruleta-v9.m4a?v=fv12";
-    const el =
-      (mode === "balotas" ? this.bank.balotas : this.bank.ruleta) ?? new Audio(primarySrc);
+      mode === "balotas" ? AUDIO_SOURCES.balotasPrimary : AUDIO_SOURCES.ruletaPrimary;
+    const el = this.resolveElement(mode === "balotas" ? "balotas" : "ruleta") ?? new Audio(primarySrc);
     configureInlineAudioElement(el);
     this.activeMasterEl = el;
     el.muted = this.isMuted;
     el.volume = 1.0;
 
-    const seekAndPlay = () => {
-      const targetSec = Math.max(0, (performance.now() - this.wallStartMs) / 1000);
-      if (targetSec >= totalDur - 0.2) return;
-      if (el.readyState >= 1) {
-        try {
-          el.currentTime = targetSec;
-        } catch {}
-      } else {
-        el.addEventListener(
-          "loadedmetadata",
-          () => {
-            const latestSec = Math.max(0, (performance.now() - this.wallStartMs) / 1000);
-            if (latestSec < totalDur - 0.2) {
-              try {
-                el.currentTime = latestSec;
-              } catch {}
-            }
-          },
-          { once: true }
-        );
+    try {
+      const p = el.play();
+      this.pauseOthersExcept(el);
+      if (p && typeof p.then === "function") {
+        p.then(() => {
+          this.isAudioBlocked = false;
+          this.currentRunVoiceEmbedded = true;
+          const targetSec = Math.max(0, (performance.now() - this.wallStartMs) / 1000);
+          if (targetSec > 0.35 && targetSec < totalDur - 0.25) {
+            try {
+              if (Math.abs(el.currentTime - targetSec) > 0.4) {
+                el.currentTime = targetSec;
+              }
+            } catch {}
+          }
+          if (!this.isMuted) {
+            this.emitStatus("playing", "🔊 Sorteo oficial en vivo con sonido sincronizado");
+          }
+        }).catch(() => {
+          this.armAutoplayBlockedUnlock();
+        });
       }
-
-      try {
-        const p = el.play();
-        this.pauseOthersExcept(el);
-        if (p && typeof p.then === "function") {
-          p.then(() => {
-            this.isAudioBlocked = false;
-            this.currentRunVoiceEmbedded = true;
-            if (!this.isMuted) {
-              this.emitStatus("playing", "🔊 Sorteo oficial en vivo con sonido sincronizado");
-            }
-          }).catch(() => {
-            this.armAutoplayBlockedUnlock();
-          });
-        }
-      } catch {
-        this.armAutoplayBlockedUnlock();
-      }
-    };
-
-    seekAndPlay();
+    } catch {
+      this.armAutoplayBlockedUnlock();
+    }
   }
 
   private armAutoplayBlockedUnlock(): void {
@@ -262,8 +429,7 @@ class NativeDrawAudioEngine {
   }
 
   /**
-   * Reanuda y sincroniza al milisegundo exacto el audio si el navegador móvil (Safari iOS / Chrome)
-   * lo bloqueó al iniciar automáticamente por temporizador.
+   * Reanuda y sincroniza al segundo exacto el audio si iPhone/Safari lo bloqueó al abrir directo.
    */
   resumeBlockedPlayback(): void {
     if (typeof window === "undefined" || !this.isSequenceActive) return;
@@ -276,36 +442,15 @@ class NativeDrawAudioEngine {
     this.isMuted = false;
 
     const primarySrc =
-      this.activeMode === "balotas"
-        ? "/audio/master-balotas-v6.m4a?v=fv9"
-        : "/audio/master-ruleta-v9.m4a?v=fv12";
+      this.activeMode === "balotas" ? AUDIO_SOURCES.balotasPrimary : AUDIO_SOURCES.ruletaPrimary;
     const el =
       this.activeMasterEl ??
-      (this.activeMode === "balotas" ? this.bank.balotas : this.bank.ruleta) ??
+      this.resolveElement(this.activeMode === "balotas" ? "balotas" : "ruleta") ??
       new Audio(primarySrc);
     configureInlineAudioElement(el);
     this.activeMasterEl = el;
     el.muted = false;
     el.volume = 1.0;
-
-    if (el.readyState >= 1) {
-      try {
-        el.currentTime = secNow;
-      } catch {}
-    } else {
-      el.addEventListener(
-        "loadedmetadata",
-        () => {
-          const latestSec = Math.max(0, (performance.now() - this.wallStartMs) / 1000);
-          if (latestSec < totalDur - 0.2) {
-            try {
-              el.currentTime = latestSec;
-            } catch {}
-          }
-        },
-        { once: true }
-      );
-    }
 
     try {
       const p = el.play();
@@ -314,22 +459,28 @@ class NativeDrawAudioEngine {
         p.then(() => {
           this.isAudioBlocked = false;
           this.currentRunVoiceEmbedded = true;
+          const persistent = getOrCreatePersistentBank();
+          persistent?.unlocked.add(el);
+          const latestSec = Math.max(0, (performance.now() - this.wallStartMs) / 1000);
+          if (latestSec > 0.3 && latestSec < totalDur - 0.2) {
+            try {
+              el.currentTime = latestSec;
+            } catch {}
+          }
           this.emitStatus("playing", "🔊 Sonido oficial sincronizado en vivo");
         }).catch(() => {});
       }
     } catch {}
   }
 
-  /**
-   * Prueba rápida de sonido en LÍNEA 1 síncrona del gesto `onClick`
-   * Reproduce `/audio/test-check-v5.m4a` directamente por `AVPlayer` (ignora Modo Silencio en iPhone).
-   */
   playQuickSoundCheck(): void {
     if (typeof window === "undefined") return;
     forceApplePlaybackAudioSession();
     this.isMuted = false;
+    // Aprovechar el toque de "Probar sonido" para desbloquear también la Balotera en iPhone
+    this.primeForIphone();
 
-    const el = this.bank.test ?? new Audio("/audio/test-check-v5.m4a");
+    const el = this.resolveElement("test") ?? new Audio(AUDIO_SOURCES.testPrimary);
     configureInlineAudioElement(el);
     el.muted = false;
     el.volume = 1.0;
@@ -350,17 +501,17 @@ class NativeDrawAudioEngine {
             "🔊 Audio activo en tu dispositivo. Si se oye bajo, sube el volumen multimedia con el botón lateral."
           );
         }).catch((err) => {
-          this.handleFallbackOrReportError(el, "/audio/test-check-v5.wav", "testing", err);
+          this.handleFallbackOrReportError(el, AUDIO_SOURCES.testFallback, "testing", err);
         });
       }
     } catch (err) {
-      this.handleFallbackOrReportError(el, "/audio/test-check-v5.wav", "testing", err);
+      this.handleFallbackOrReportError(el, AUDIO_SOURCES.testFallback, "testing", err);
     }
   }
 
   /**
-   * Inicia la pista maestra completa (39.2s Balotas o 18.4s Ruleta) en la LÍNEA 1 síncrona del `onClick`.
-   * Incluye el conteo, turbina, choques de balotas, succión, fanfarria y el MP3 oficial del usuario.
+   * Inicia la pista maestra completa en LÍNEA 1 síncrona del gesto o del temporizador sincronizado.
+   * Nunca invoca `.load()` sobre un elemento ya desbloqueado en iPhone para no perder la autorización AVPlayer.
    */
   startFullSequence(mode: SequenceMode): void {
     if (typeof window === "undefined") return;
@@ -376,32 +527,31 @@ class NativeDrawAudioEngine {
     this.currentRunVoiceEmbedded = true;
 
     const fallbackSrc =
-      mode === "balotas" ? "/audio/master-balotas-v6.wav?v=fv9" : "/audio/master-ruleta-v9.wav?v=fv12";
+      mode === "balotas" ? AUDIO_SOURCES.balotasFallback : AUDIO_SOURCES.ruletaFallback;
     const primarySrc =
-      mode === "balotas" ? "/audio/master-balotas-v6.m4a?v=fv9" : "/audio/master-ruleta-v9.m4a?v=fv12";
+      mode === "balotas" ? AUDIO_SOURCES.balotasPrimary : AUDIO_SOURCES.ruletaPrimary;
 
-    const el =
-      (mode === "balotas" ? this.bank.balotas : this.bank.ruleta) ?? new Audio(primarySrc);
+    const el = this.resolveElement(mode === "balotas" ? "balotas" : "ruleta") ?? new Audio(primarySrc);
     configureInlineAudioElement(el);
     this.activeMasterEl = el;
 
     el.muted = this.isMuted;
     el.volume = 1.0;
 
-    // Resetear posición de audio SIEMPRE a 0 (vital tras repeticiones o estados "ended")
     try {
-      el.currentTime = 0;
+      if (el.readyState >= 1) {
+        el.currentTime = 0;
+      }
     } catch {}
 
-    // Si el elemento está descargado o en error, forzar recarga
-    if (el.readyState === 0 || el.error) {
+    // Solo llamar load() si el elemento falló explícitamente (jamás antes de play() en un elemento sano en iPhone)
+    if (el.error) {
       try {
         el.load();
       } catch {}
     }
 
     try {
-      // LÍNEA CRÍTICA SÍNCRONA: invocar `el.play()` ANTES de pausar otros elementos o hacer cambios de estado
       const p = el.play();
       this.pauseOthersExcept(el);
 
@@ -409,6 +559,8 @@ class NativeDrawAudioEngine {
         p.then(() => {
           this.isAudioBlocked = false;
           this.currentRunVoiceEmbedded = true;
+          const persistent = getOrCreatePersistentBank();
+          persistent?.unlocked.add(el);
           if (!this.isMuted) {
             this.emitStatus("playing", "🔊 Sonido oficial en vivo (compatible con Modo Silencio en iPhone)");
           }
@@ -426,13 +578,10 @@ class NativeDrawAudioEngine {
     } catch (err) {
       this.currentRunVoiceEmbedded = false;
       this.handleFallbackOrReportError(el, fallbackSrc, "playing", err);
+      this.armAutoplayBlockedUnlock();
     }
   }
 
-  /**
-   * Reproduce la locución oficial del ganador ("¡Felicidades! ¡Eres el ganador! ¡Disfruta tu premio!")
-   * usando el archivo nativo `.m4a` / `.mp3` directamente en `AVPlayer`.
-   */
   playStudioVoiceDirect(forceUnmute = false): boolean {
     if (typeof window === "undefined") return false;
     if (forceUnmute) {
@@ -442,16 +591,18 @@ class NativeDrawAudioEngine {
     }
     forceApplePlaybackAudioSession();
 
-    const el = this.bank.voice ?? new Audio("/audio/felicidades-v5.m4a");
+    const el = this.resolveElement("voice") ?? new Audio(AUDIO_SOURCES.voicePrimary);
     configureInlineAudioElement(el);
     el.muted = false;
     el.volume = 1.0;
 
     try {
-      el.currentTime = 0;
+      if (el.readyState >= 1) {
+        el.currentTime = 0;
+      }
     } catch {}
 
-    if (el.readyState === 0 || el.error) {
+    if (el.error) {
       try {
         el.load();
       } catch {}
@@ -466,59 +617,59 @@ class NativeDrawAudioEngine {
         p.then(() => {
           this.emitStatus("voice", "🔊 Reproduciendo voz oficial: ¡Felicidades! ¡Eres el ganador!");
         }).catch((err) => {
-          this.handleFallbackOrReportError(el, "/audio/felicidades.mp3", "voice", err);
+          this.handleFallbackOrReportError(el, AUDIO_SOURCES.voiceFallback, "voice", err);
         });
       }
       return true;
-    } catch (err) {
-      this.handleFallbackOrReportError(el, "/audio/felicidades.mp3", "voice", err);
+    } catch {
       return false;
     }
   }
 
   private handleFallbackOrReportError(
-    el: HTMLAudioElement,
+    primaryEl: HTMLAudioElement,
     fallbackUrl: string,
-    targetState: "playing" | "testing" | "voice",
-    _err: unknown
+    modeState: "playing" | "testing" | "voice",
+    err: unknown
   ): void {
-    try {
-      const cleanFallback = fallbackUrl.split('?')[0];
-      if (!el.src || !el.src.includes(cleanFallback)) {
-        el.src = fallbackUrl;
-        el.muted = this.isMuted;
-        el.volume = 1.0;
-        try {
-          el.load();
-        } catch {}
-        const retry = el.play();
-        if (retry && typeof retry.then === "function") {
-          retry
-            .then(() => {
-              if (targetState === "playing") this.currentRunVoiceEmbedded = true;
-              this.emitStatus(targetState, "🔊 Audio oficial activo (vía códec alternativo)");
-            })
-            .catch(() => {
-              this.emitStatus(
-                "blocked",
-                "Tu navegador pausó el inicio automático. Toca cualquier parte de la pantalla para activar el audio."
-              );
-            });
-          return;
-        }
-      }
-    } catch {}
+    const errName = (err as { name?: string })?.name || "";
+    if (errName === "NotAllowedError") {
+      this.armAutoplayBlockedUnlock();
+      return;
+    }
 
-    this.emitStatus(
-      "blocked",
-      "Tu navegador pausó el inicio automático. Toca cualquier parte de la pantalla para activar el audio."
-    );
+    try {
+      const backup = new Audio(fallbackUrl);
+      configureInlineAudioElement(backup);
+      backup.muted = this.isMuted;
+      backup.volume = 1.0;
+      const p = backup.play();
+      if (p && typeof p.then === "function") {
+        p.then(() => {
+          if (modeState === "playing") {
+            this.activeMasterEl = backup;
+            this.currentRunVoiceEmbedded = true;
+            this.isAudioBlocked = false;
+          }
+          this.emitStatus(modeState, "🔊 Audio oficial activo (respaldo PCM)");
+        }).catch(() => {
+          if (modeState === "playing") {
+            this.armAutoplayBlockedUnlock();
+          } else {
+            this.emitStatus(
+              "blocked",
+              "🔇 Toca el botón de audio y verifica que el volumen multimedia del teléfono esté arriba."
+            );
+          }
+        });
+      }
+    } catch {
+      if (primaryEl && modeState === "playing") {
+        this.armAutoplayBlockedUnlock();
+      }
+    }
   }
 
-  /**
-   * Reloj maestro unificado en segundos (sincronizado al milisegundo con `AVPlayer.currentTime`
-   * y respaldado por `performance.now()` si está silenciado o cargando por red).
-   */
   getSequenceTimeSec(): number {
     if (!this.isSequenceActive) return 0;
     const now = performance.now();
@@ -527,7 +678,6 @@ class NativeDrawAudioEngine {
 
     if (el) {
       if (!el.paused && !el.ended && el.currentTime > 0.02) {
-        // Corrección fina de deriva (0.65s) para mantener varios celulares sincronizados casi al unísono
         if (Math.abs(el.currentTime - wallElapsedSec) < 0.65) {
           this.lastAudioTimeSec = el.currentTime;
           this.lastAudioSampleWallMs = now;
@@ -556,6 +706,7 @@ class NativeDrawAudioEngine {
 
   stopAll(): void {
     this.isSequenceActive = false;
+    this.isAudioBlocked = false;
     this.activeMasterEl = null;
     this.wallStartMs = 0;
     this.lastAudioTimeSec = 0;
@@ -566,7 +717,10 @@ class NativeDrawAudioEngine {
 
   toggleMute(): boolean {
     this.isMuted = !this.isMuted;
-    const all = [this.bank.balotas, this.bank.ruleta, this.bank.test, this.bank.voice];
+    const persistent = getOrCreatePersistentBank();
+    const all = persistent
+      ? [persistent.balotas, persistent.ruleta, persistent.test, persistent.voice]
+      : [this.bank.balotas, this.bank.ruleta, this.bank.test, this.bank.voice];
     for (const el of all) {
       if (el) {
         el.muted = this.isMuted;

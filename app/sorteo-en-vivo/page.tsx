@@ -3188,7 +3188,7 @@ export default function LiveDrawDemoPage() {
             drawAudio.attachMediaBank({ balotas: el });
           }}
           playsInline
-          preload="none"
+          preload="auto"
           crossOrigin="anonymous"
         >
           <source src="/audio/master-balotas-v6.m4a?v=fv9" type="audio/mp4" />
@@ -3200,7 +3200,7 @@ export default function LiveDrawDemoPage() {
             drawAudio.attachMediaBank({ ruleta: el });
           }}
           playsInline
-          preload="none"
+          preload="auto"
           crossOrigin="anonymous"
         >
           <source src="/audio/master-ruleta-v9.m4a?v=fv12" type="audio/mp4" />
@@ -3724,27 +3724,28 @@ export default function LiveDrawDemoPage() {
             className={`liveDemoMachine ${mode === "ruleta" ? "modeWheel" : ""} ${phase === "spinning" ? "isSpinning" : ""} ${phase === "winner" ? "hasWinner" : ""} stage_${stage} ${isCinemaFullscreen ? "cinemaFullscreenActive" : ""}`}
           >
             {/* Stream HUD Superior: EN DIRECTO + Rating CRM + Control de Audio (MINIMIZABLE) */}
-            {phase === "spinning" && audioStatus.state === "blocked" && (
+            {phase === "spinning" && (audioStatus.state === "blocked" || isMuted) && (
               <button
                 type="button"
                 onClick={() => {
+                  drawAudio.primeForIphone();
                   drawAudio.resumeBlockedPlayback();
                   setIsMuted(false);
                 }}
                 style={{
-                  position: "absolute",
-                  top: "62px",
+                  position: "fixed",
+                  top: "max(calc(env(safe-area-inset-top, 0px) + 56px), 68px)",
                   left: "50%",
                   transform: "translateX(-50%)",
-                  zIndex: 95,
-                  padding: "11px 18px",
+                  zIndex: 999999,
+                  padding: "12px 20px",
                   borderRadius: "999px",
                   border: "2px solid #fde047",
                   background: "linear-gradient(135deg, #f59e0b 0%, #dc2626 100%)",
                   color: "#ffffff",
                   fontWeight: 950,
-                  fontSize: "13px",
-                  boxShadow: "0 8px 26px rgba(245, 158, 11, 0.55)",
+                  fontSize: "13.5px",
+                  boxShadow: "0 10px 30px rgba(245, 158, 11, 0.65)",
                   cursor: "pointer",
                   whiteSpace: "nowrap",
                 }}
