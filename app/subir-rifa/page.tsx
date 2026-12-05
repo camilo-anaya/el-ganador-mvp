@@ -490,12 +490,14 @@ export default function SubirRifaDemoPage() {
           {/* 5. TEMPORIZADOR SINCRONIZADO PARA SORTEO AUTOMÁTICO (MÁX. 10 MIN) */}
           <div>
             <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 900, marginBottom: '6px', color: textMain }}>
-              5. Temporizador de Juego Automático (Máx. 10 min)
+              5. Temporizador de Juego Automático (1 a 10 min)
             </label>
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '6px' }}>
               {[
                 { mins: 0, label: 'Manual' },
+                { mins: 1, label: '⚡ 1 min' },
                 { mins: 2, label: '2 min' },
+                { mins: 3, label: '3 min' },
                 { mins: 5, label: '⏱️ 5 min' },
                 { mins: 7, label: '7 min' },
                 { mins: 10, label: '10 min (Máx)' },

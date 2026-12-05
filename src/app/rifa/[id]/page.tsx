@@ -1250,7 +1250,7 @@ export default function LiveDemoRaffleRoomPage() {
                   Programa el tiempo para que todos cojan su boleta; al llegar a <strong>00:00</strong> se abrirá y jugará la Balotera 3D automáticamente en todos los celulares al mismo tiempo.
                 </p>
                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                  {[1, 3, 5, 7, 10].map((m) => (
+                  {[1, 2, 3, 5, 7, 10].map((m) => (
                     <button
                       key={m}
                       type="button"
