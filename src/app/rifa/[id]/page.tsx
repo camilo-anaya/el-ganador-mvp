@@ -88,6 +88,7 @@ export default function LiveDemoRaffleRoomPage() {
   const [schedulingTimer, setSchedulingTimer] = useState<boolean>(false);
   const [resettingRaffle, setResettingRaffle] = useState<boolean>(false);
   const [resetToast, setResetToast] = useState<string>('');
+  const [notifPerm, setNotifPerm] = useState<string>('default');
   const [autoLaunchingNotice, setAutoLaunchingNotice] = useState<boolean>(false);
   const autoRedirectedKeyRef = useRef<string | null>(null);
   const lastRoundSeenRef = useRef<number | null>(null);
@@ -223,12 +224,27 @@ export default function LiveDemoRaffleRoomPage() {
           if (
             startedAt > 0 &&
             ageMs >= -3000 &&
-            ageMs < 35000 &&
+            ageMs < 55000 &&
             autoRedirectedKeyRef.current !== nextRaffle.actaHash &&
             typeof window !== 'undefined'
           ) {
             autoRedirectedKeyRef.current = nextRaffle.actaHash;
             setAutoLaunchingNotice(true);
+            try {
+              if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+                navigator.vibrate([200, 100, 200, 100, 400]);
+              }
+              if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                const n = new Notification(`🎱 ¡EL SORTEO COMENZÓ EN VIVO! (${nextRaffle.title})`, {
+                  body: 'Toca aquí para abrir la Balotera 3D ahora mismo y ver el ganador en tiempo real.',
+                  tag: `eg-draw-${nextRaffle.id}`,
+                });
+                n.onclick = () => {
+                  window.focus();
+                  window.location.href = `/sorteo-en-vivo?demoRaffle=${encodeURIComponent(nextRaffle.id)}&autoplay=1`;
+                };
+              }
+            } catch {}
             window.location.href = `/sorteo-en-vivo?demoRaffle=${encodeURIComponent(nextRaffle.id)}&autoplay=1`;
             return;
           }
@@ -256,22 +272,69 @@ export default function LiveDemoRaffleRoomPage() {
   }, [raffleId, triggerSpinAnimation]);
 
   useEffect(() => {
+    if (typeof Notification !== 'undefined') {
+      setNotifPerm(Notification.permission);
+    }
     loadRoom();
-    const interval = setInterval(loadRoom, 2500);
+    const interval = setInterval(loadRoom, 2000);
+    const onResume = () => {
+      if (document.visibilityState === 'visible') {
+        void loadRoom();
+      }
+    };
+    window.addEventListener('visibilitychange', onResume);
+    window.addEventListener('focus', onResume);
+    window.addEventListener('pageshow', onResume);
     return () => {
       clearInterval(interval);
+      window.removeEventListener('visibilitychange', onResume);
+      window.removeEventListener('focus', onResume);
+      window.removeEventListener('pageshow', onResume);
       if (spinIntervalRef.current) clearInterval(spinIntervalRef.current);
     };
   }, [loadRoom]);
 
-  // Reloj sincronizado de 250ms para la cuenta regresiva exacta en todos los celulares
+  // Mantener pantalla despierta (Wake Lock) + reloj 250ms + alerta exacta si se minimiza durante el temporizador
   useEffect(() => {
     if (!raffle?.scheduledDrawAtMs || raffle.status !== 'open') return;
     const t = setInterval(() => {
       setNowTickMs(Date.now());
     }, 250);
-    return () => clearInterval(t);
-  }, [raffle?.scheduledDrawAtMs, raffle?.status]);
+
+    let wakeLock: { release: () => Promise<void> } | null = null;
+    const acquireWake = async () => {
+      try {
+        const nav = navigator as Navigator & {
+          wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+        };
+        if (nav.wakeLock) {
+          wakeLock = await nav.wakeLock.request('screen');
+        }
+      } catch {}
+    };
+    void acquireWake();
+
+    // Respaldo exacto por setTimeout para disparar notificación + vibración + redirección al cumplirse 00:00
+    const msUntilEnd = Math.max(0, raffle.scheduledDrawAtMs - (Date.now() + serverOffsetMs));
+    const exactTimeout = setTimeout(() => {
+      setNowTickMs(Date.now());
+      void loadRoom();
+    }, msUntilEnd + 150);
+
+    return () => {
+      clearInterval(t);
+      clearTimeout(exactTimeout);
+      wakeLock?.release().catch(() => {});
+    };
+  }, [raffle?.scheduledDrawAtMs, raffle?.status, serverOffsetMs, loadRoom]);
+
+  const requestDrawAlertPermission = async () => {
+    if (typeof Notification === 'undefined') return;
+    try {
+      const res = await Notification.requestPermission();
+      setNotifPerm(res);
+    } catch {}
+  };
 
   const syncedNowMs = nowTickMs + serverOffsetMs;
   const remainingTimerMs =
@@ -1058,6 +1121,24 @@ export default function LiveDemoRaffleRoomPage() {
                     : 'Al llegar a 00:00 se abrirá y jugará automáticamente nuestra Balotera 3D al mismo tiempo en todos los celulares.'}
                 </div>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center', marginTop: '2px' }}>
+                  {notifPerm !== 'granted' && (
+                    <button
+                      type="button"
+                      onClick={requestDrawAlertPermission}
+                      style={{
+                        padding: '7px 12px',
+                        borderRadius: '9px',
+                        border: '1px solid rgba(52,211,153,0.7)',
+                        background: 'rgba(16,185,129,0.28)',
+                        color: '#6ee7b7',
+                        fontWeight: 900,
+                        fontSize: '11.5px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      🔔 Activar Alerta si minimizo
+                    </button>
+                  )}
                   <button
                     type="button"
                     disabled={schedulingTimer}

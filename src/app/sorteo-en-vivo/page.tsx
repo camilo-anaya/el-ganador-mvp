@@ -1232,9 +1232,12 @@ export default function LiveDrawDemoPage() {
     };
   }, [activeDrawId]);
 
-  // Sincronización en tiempo real del sorteo con los celulares de los clientes
+  // Sincronización en tiempo real del sorteo legado con los celulares de los clientes (desactivada cuando hay rifa demo conectada)
   useEffect(() => {
-    if (!isViewerMode) return;
+    if (!isViewerMode || linkedDemoRaffleId) return;
+    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("demoRaffle")) {
+      return;
+    }
     let isMounted = true;
     const syncInterval = window.setInterval(async () => {
       try {
@@ -1337,50 +1340,59 @@ export default function LiveDrawDemoPage() {
 
           if (lastSyncedDemoDrawHashRef.current !== r.actaHash) {
             lastSyncedDemoDrawHashRef.current = r.actaHash;
-            if (phase === "ready") {
-              const serverNow = Number(data.serverTime) || Date.now();
-              const ageMs = r.startedAtEpochMs ? serverNow - Number(r.startedAtEpochMs) : 999999;
-              const isAutoplayParam =
-                typeof window !== "undefined" &&
-                new URLSearchParams(window.location.search).get("autoplay") === "1";
+            const serverNow = Number(data.serverTime) || Date.now();
+            const ageMs = r.startedAtEpochMs ? serverNow - Number(r.startedAtEpochMs) : 999999;
+            const isAutoplayParam =
+              typeof window !== "undefined" &&
+              new URLSearchParams(window.location.search).get("autoplay") === "1";
 
-              if ((ageMs >= -3000 && ageMs < 44000) || (isAutoplayParam && ageMs < 90000)) {
-                const syncOffsetSec = Math.max(0, Math.min(36, ageMs / 1000));
-                playDemo({
-                  selected: winStr,
-                  winnerName: winObj.name,
-                  winnerPhone: winObj.phone,
-                  actaHash: r.actaHash,
-                  raffleTitle: r.title,
-                  syncOffsetSec,
-                });
-              } else {
-                const lateTicket = generateWinnerTicket({
-                  drawId: r.id,
-                  winnerNumber: winStr,
-                  cartonSize: total,
-                  seedHex: r.actaHash,
-                  listHash: r.eligibleHash || r.actaHash,
-                  prizeTitle: r.title,
-                  prizeImage: r.image,
-                  prizeDescription: r.description,
-                  merchantName: r.merchant,
-                  ticketPriceCop: Number(r.ticketPrice || 10000),
-                  buyerName: winObj.name,
-                  buyerPhone: winObj.phone,
-                  buyerCity: r.city,
-                  actaHash: r.actaHash,
-                  isDemoSimulation: true,
-                });
-                setWinnerTicket(lateTicket);
-                setDisplayNumber(winStr);
-                setWinner(winStr);
-                setAuditHash(r.actaHash);
-                setPhase("winner");
-                setStage("reveal");
-                setShowCelebration(true);
-              }
+            // Si el sorteo está en curso (<46s) o acaba de llegar por autoplay, girar la Balotera 3D sincronizada al segundo exacto
+            if (phase !== "spinning" && ((ageMs >= -3000 && ageMs < 46000) || (isAutoplayParam && ageMs < 55000))) {
+              const syncOffsetSec = Math.max(0, Math.min(43, ageMs / 1000));
+              playDemo({
+                selected: winStr,
+                winnerName: winObj.name,
+                winnerPhone: winObj.phone,
+                actaHash: r.actaHash,
+                raffleTitle: r.title,
+                prizeImage: r.image,
+                prizeDescription: r.description,
+                merchantName: r.merchant,
+                ticketPriceCop: Number(r.ticketPrice || 10000),
+                buyerCity: r.city,
+                cartonSizeOverride: total,
+                syncOffsetSec,
+              });
+            } else if (phase !== "spinning") {
+              const lateTicket = generateWinnerTicket({
+                drawId: r.id,
+                winnerNumber: winStr,
+                cartonSize: total,
+                seedHex: r.actaHash,
+                listHash: r.eligibleHash || r.actaHash,
+                prizeTitle: r.title,
+                prizeImage: r.image,
+                prizeDescription: r.description,
+                merchantName: r.merchant,
+                ticketPriceCop: Number(r.ticketPrice || 10000),
+                buyerName: winObj.name,
+                buyerPhone: winObj.phone,
+                buyerCity: r.city,
+                actaHash: r.actaHash,
+                isDemoSimulation: true,
+              });
+              setWinnerTicket(lateTicket);
+              setDisplayNumber(winStr);
+              setWinner(winStr);
+              setAuditHash(r.actaHash);
+              setPhase("winner");
+              setStage("reveal");
+              setShowCelebration(true);
             }
+          } else if (phase === "winner" && winner !== winStr) {
+            // Blindaje absoluto: jamás permitir que este celular muestre un número distinto al del servidor
+            setDisplayNumber(winStr);
+            setWinner(winStr);
           }
         } else if (r.status === "open") {
           if (lastSyncedDemoDrawHashRef.current !== null) {
@@ -1398,10 +1410,37 @@ export default function LiveDrawDemoPage() {
     };
 
     pollDemoRaffle();
-    const timer = window.setInterval(pollDemoRaffle, 2500);
+    const timer = window.setInterval(pollDemoRaffle, 2000);
+    const onResume = () => {
+      if (document.visibilityState === "visible") {
+        void pollDemoRaffle();
+      }
+    };
+    window.addEventListener("visibilitychange", onResume);
+    window.addEventListener("focus", onResume);
+    window.addEventListener("pageshow", onResume);
+
+    // Mantener pantalla activa (Wake Lock) durante la simulación en vivo
+    let wakeLockSentinel: { release: () => Promise<void> } | null = null;
+    const requestWake = async () => {
+      try {
+        const nav = navigator as Navigator & {
+          wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> };
+        };
+        if (nav.wakeLock) {
+          wakeLockSentinel = await nav.wakeLock.request("screen");
+        }
+      } catch {}
+    };
+    void requestWake();
+
     return () => {
       active = false;
       window.clearInterval(timer);
+      window.removeEventListener("visibilitychange", onResume);
+      window.removeEventListener("focus", onResume);
+      window.removeEventListener("pageshow", onResume);
+      wakeLockSentinel?.release().catch(() => {});
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkedDemoRaffleId, phase]);
@@ -1456,7 +1495,13 @@ export default function LiveDrawDemoPage() {
                 winnerPhone: r.winnerPhone || "",
                 actaHash: r.actaHash,
                 raffleTitle: r.title,
-                syncOffsetSec: Math.max(0, Math.min(36, ageMs / 1000)),
+                prizeImage: r.image,
+                prizeDescription: r.description,
+                merchantName: r.merchant,
+                ticketPriceCop: Number(r.ticketPrice || 10000),
+                buyerCity: r.city,
+                cartonSizeOverride: total,
+                syncOffsetSec: Math.max(0, Math.min(43, ageMs / 1000)),
               });
             }
           })
@@ -2099,6 +2144,11 @@ export default function LiveDrawDemoPage() {
       winnerPhone?: string;
       actaHash?: string;
       raffleTitle?: string;
+      prizeImage?: string;
+      prizeDescription?: string;
+      merchantName?: string;
+      ticketPriceCop?: number;
+      buyerCity?: string;
     }
   ) {
     // 1. Obtener entropía criptográfica real de 256 bits
@@ -2234,16 +2284,16 @@ export default function LiveDrawDemoPage() {
       cartonSize: currentMode === "balotas" ? currentCartonSize : currentWheelSize,
       seedHex,
       listHash: calculatedListHash,
-      prizeTitle: linkedDemoRaffle?.title || forcedSelection?.raffleTitle || activeDrawTitle || "Premio Oficial El Ganador",
-      prizeImage: linkedDemoRaffle?.image || activeDraw?.image_url || undefined,
-      prizeDescription: linkedDemoRaffle?.description || activeDraw?.description || undefined,
-      merchantName: linkedDemoRaffle?.merchant || activeDraw?.admin || "El Ganador Oficial",
-      ticketPriceCop: linkedDemoRaffle?.ticketPrice || activeUnitPrice,
+      prizeTitle: forcedSelection?.raffleTitle || linkedDemoRaffle?.title || activeDrawTitle || "Premio Oficial El Ganador",
+      prizeImage: forcedSelection?.prizeImage || linkedDemoRaffle?.image || activeDraw?.image_url || undefined,
+      prizeDescription: forcedSelection?.prizeDescription || linkedDemoRaffle?.description || activeDraw?.description || undefined,
+      merchantName: forcedSelection?.merchantName || linkedDemoRaffle?.merchant || activeDraw?.admin || "El Ganador Oficial",
+      ticketPriceCop: forcedSelection?.ticketPriceCop || linkedDemoRaffle?.ticketPrice || activeUnitPrice,
       buyerName: forcedSelection?.winnerName,
       buyerPhone: forcedSelection?.winnerPhone,
-      buyerCity: linkedDemoRaffle?.city,
+      buyerCity: forcedSelection?.buyerCity || linkedDemoRaffle?.city,
       actaHash: forcedSelection?.actaHash,
-      isDemoSimulation: Boolean(linkedDemoRaffle),
+      isDemoSimulation: Boolean(linkedDemoRaffle || forcedSelection?.actaHash),
     });
 
     return {
@@ -2820,9 +2870,18 @@ export default function LiveDrawDemoPage() {
     }, 100);
   }
 
-  // RECUPERACIÓN INMUTABLE EN CASO DE RECARGA DE PÁGINA (F5 / Pull-to-refresh / corte de red)
+  // RECUPERACIÓN INMUTABLE EN CASO DE RECARGA DE PÁGINA (solo para sorteos no conectados a ?demoRaffle=...)
   useEffect(() => {
     if (typeof window === "undefined") return;
+    // Si estamos en una rifa demo multi-dispositivo (?demoRaffle=...), la nube es la ÚNICA fuente de verdad:
+    // jamás restaurar sesiones locales antiguas que puedan mostrar otro número ganador.
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get("demoRaffle") || urlParams.get("draw")?.startsWith("demo-")) {
+      try {
+        localStorage.removeItem(ACTIVE_DRAW_STORAGE_KEY);
+      } catch {}
+      return;
+    }
     try {
       const savedHist = localStorage.getItem(DRAW_HISTORY_STORAGE_KEY);
       if (savedHist) {
@@ -2915,15 +2974,36 @@ export default function LiveDrawDemoPage() {
     winnerPhone?: string;
     actaHash?: string;
     raffleTitle?: string;
+    prizeImage?: string;
+    prizeDescription?: string;
+    merchantName?: string;
+    ticketPriceCop?: number;
+    buyerCity?: string;
+    cartonSizeOverride?: number;
     syncOffsetSec?: number;
   }) {
     setIsDemoModeActive(true);
     if (phase === "spinning") return;
-    const currentMode = mode;
-    const currentCartonSize = cartonSize;
+    const currentMode: GameMode = forcedServerWinner?.cartonSizeOverride ? "balotas" : mode;
+    const currentCartonSize = forcedServerWinner?.cartonSizeOverride || linkedDemoRaffle?.totalTickets || cartonSize;
     const currentWheelSize = wheelSize;
     const currentWheelDraft = wheelDraft;
-    const entries = currentMode === "balotas" ? eligibleNumbers : wheelPlayers;
+    const effectiveEntries =
+      currentMode === "balotas"
+        ? forcedServerWinner?.cartonSizeOverride || linkedDemoRaffle
+          ? (() => {
+              const padLen = Math.max(2, String(currentCartonSize).length);
+              return Array.from({ length: currentCartonSize }, (_, idx) =>
+                String(idx + 1).padStart(padLen, "0")
+              );
+            })()
+          : eligibleNumbers
+        : wheelPlayers;
+    const entries = effectiveEntries;
+
+    if (forcedServerWinner?.cartonSizeOverride && cartonSize !== forcedServerWinner.cartonSizeOverride) {
+      setCartonSize(forcedServerWinner.cartonSizeOverride);
+    }
 
     if (linkedDemoRaffle && !forcedServerWinner && linkedDemoTickets.length === 0) {
       setDemoError(
@@ -3026,35 +3106,38 @@ export default function LiveDrawDemoPage() {
       resolvedResult = res;
       setAuditHash(forced?.actaHash || res.calculatedListHash);
       setWinnerTicket(res.generatedTicket);
-      try {
-        const persisted: PersistedDrawSession = {
-          version: 1,
-          status: "running",
-          startedAtEpochMs,
-          mode: currentMode,
-          cartonSize: currentCartonSize,
-          wheelSize: currentWheelSize,
-          wheelDraft: currentWheelDraft,
-          entries,
-          resolvedResult: res,
-        };
-        localStorage.setItem(ACTIVE_DRAW_STORAGE_KEY, JSON.stringify(persisted));
-      } catch {}
+      // Para rifas demo multi-dispositivo, NO contaminar localStorage ni el broadcast legado /api/live-draw
+      if (!linkedDemoRaffle && !forcedServerWinner) {
+        try {
+          const persisted: PersistedDrawSession = {
+            version: 1,
+            status: "running",
+            startedAtEpochMs,
+            mode: currentMode,
+            cartonSize: currentCartonSize,
+            wheelSize: currentWheelSize,
+            wheelDraft: currentWheelDraft,
+            entries,
+            resolvedResult: res,
+          };
+          localStorage.setItem(ACTIVE_DRAW_STORAGE_KEY, JSON.stringify(persisted));
+        } catch {}
 
-      // Emitir al servidor para sincronización en tiempo real con los celulares de los clientes
-      fetch("/api/live-draw", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "start",
-          mode: currentMode,
-          cartonSize: currentCartonSize,
-          selected: res.selected,
-          startedAtEpochMs,
-          actData: res.actData,
-          listHash: forced?.actaHash || res.calculatedListHash,
-        }),
-      }).catch(() => {});
+        // Emitir al servidor para sincronización en tiempo real con los celulares de los clientes
+        fetch("/api/live-draw", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "start",
+            mode: currentMode,
+            cartonSize: currentCartonSize,
+            selected: res.selected,
+            startedAtEpochMs,
+            actData: res.actData,
+            listHash: res.calculatedListHash,
+          }),
+        }).catch(() => {});
+      }
     })();
     void resolvePromise;
 

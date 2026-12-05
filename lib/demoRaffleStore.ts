@@ -170,8 +170,13 @@ async function storageReadJson<T>(
   if (useCache && immutableJsonCache.has(objectPath)) {
     return immutableJsonCache.get(objectPath) as T;
   }
-  const url = `${publicObjectUrl(cfg, objectPath)}${useCache ? "" : `?t=${Date.now()}`}`;
-  const res = await fetch(url, { cache: "no-store" });
+  // Usar endpoint directo autenticado (/storage/v1/object/...) en vez del CDN público
+  // para garantizar consistencia inmediata (0ms de caché CDN) entre múltiples celulares al segundo 00:00.
+  const directUrl = `${cfg.url}/storage/v1/object/${STORAGE_BUCKET}/${objectPath}${useCache ? "" : `?t=${Date.now()}`}`;
+  const res = await fetch(directUrl, {
+    headers: { apikey: cfg.apiKey },
+    cache: "no-store",
+  });
   if (!res.ok) return null;
   try {
     const parsed = (await res.json()) as T;
@@ -322,30 +327,24 @@ async function loadCloudRaffleState(
     }
   }
 
-  // 2. Comprobar si existe el archivo de bloqueo atómico de ganador para la ronda vigente
-  const winnerFileName = `r${String(currentRound).padStart(4, "0")}_winner.json`;
-  const hasWinnerFile = files.some((f) => f.name === winnerFileName);
-  if (hasWinnerFile) {
-    const winLock = await storageReadJson<StoredWinnerLock>(
-      cfg,
-      `${PREFIX_ROOT}/draws/${base.id}/${winnerFileName}`,
-      true
-    );
-    if (winLock && winLock.winnerNumber != null) {
-      return {
-        ...base,
-        round: currentRound,
-        scheduledDrawAtMs,
-        status: "drawn",
-        winnerNumber: winLock.winnerNumber,
-        winnerName: winLock.winnerName,
-        winnerPhone: winLock.winnerPhone || "",
-        eligibleHash: winLock.eligibleHash,
-        actaHash: winLock.actaHash,
-        drawnAt: winLock.drawnAt,
-        startedAtEpochMs: winLock.startedAtEpochMs,
-      };
-    }
+  // 2. Comprobar directamente el archivo de bloqueo atómico de ganador para la ronda vigente
+  // (Lectura directa sin depender únicamente de storageList para evitar retrasos de indexado al segundo 00:00)
+  const winnerPath = winnerLockPathForRound(base.id, currentRound);
+  const winLock = await storageReadJson<StoredWinnerLock>(cfg, winnerPath, true);
+  if (winLock && winLock.winnerNumber != null) {
+    return {
+      ...base,
+      round: currentRound,
+      scheduledDrawAtMs,
+      status: "drawn",
+      winnerNumber: winLock.winnerNumber,
+      winnerName: winLock.winnerName,
+      winnerPhone: winLock.winnerPhone || "",
+      eligibleHash: winLock.eligibleHash,
+      actaHash: winLock.actaHash,
+      drawnAt: winLock.drawnAt,
+      startedAtEpochMs: winLock.startedAtEpochMs,
+    };
   }
 
   return {
@@ -959,24 +958,27 @@ export async function executeOrResetDemoDraw(input: {
     const up = await storageInsert(cfg, lockPath, JSON.stringify(lockObj), "application/json");
     if (!up.ok) {
       if (up.alreadyExists) {
-        // Otro celular ganó el bloqueo milisegundos antes → leer y devolver ese MISMO ganador exacto
-        const existingWin = await storageReadJson<StoredWinnerLock>(cfg, lockPath, false);
-        if (existingWin && existingWin.winnerNumber != null) {
-          immutableJsonCache.set(lockPath, existingWin);
-          return {
-            ok: true,
-            status: "drawn",
-            round: raffle.round,
-            alreadyDrawn: true,
-            winnerNumber: existingWin.winnerNumber,
-            winnerName: existingWin.winnerName,
-            winnerPhone: existingWin.winnerPhone || "",
-            eligibleCount: existingWin.eligibleCount || tickets.length,
-            eligibleHash: existingWin.eligibleHash,
-            actaHash: existingWin.actaHash,
-            drawnAt: existingWin.drawnAt,
-            startedAtEpochMs: existingWin.startedAtEpochMs,
-          };
+        // Otro celular ganó el bloqueo milisegundos antes → reintentar lectura directa hasta 3 veces y devolver ese MISMO ganador exacto
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const existingWin = await storageReadJson<StoredWinnerLock>(cfg, lockPath, false);
+          if (existingWin && existingWin.winnerNumber != null) {
+            immutableJsonCache.set(lockPath, existingWin);
+            return {
+              ok: true,
+              status: "drawn",
+              round: raffle.round,
+              alreadyDrawn: true,
+              winnerNumber: existingWin.winnerNumber,
+              winnerName: existingWin.winnerName,
+              winnerPhone: existingWin.winnerPhone || "",
+              eligibleCount: existingWin.eligibleCount || tickets.length,
+              eligibleHash: existingWin.eligibleHash,
+              actaHash: existingWin.actaHash,
+              drawnAt: existingWin.drawnAt,
+              startedAtEpochMs: existingWin.startedAtEpochMs,
+            };
+          }
+          await new Promise((r) => setTimeout(r, 180));
         }
       }
       return { ok: false, status: 500, error: "No pudimos sellar el resultado en la nube." };
