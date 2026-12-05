@@ -2,16 +2,59 @@
 // Asistente Inteligente de Creación de Rifas: Calculadora Digital, Secretaria Legal IA y Publicación en 4 Pasos
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/context/ThemeContext';
 import { addBusinessNotification } from '@/lib/notifications';
 import RegionalPermitSelectorWithTime, { LegalScope } from '@/components/RegionalPermitSelectorWithTime';
 
+function compressImageToDataUrl(file: File, maxDim = 1080, quality = 0.8): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+    reader.onload = () => {
+      const src = String(reader.result || '');
+      const img = new Image();
+      img.onerror = () => resolve(src);
+      img.onload = () => {
+        try {
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(src);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        } catch {
+          resolve(src);
+        }
+      };
+      img.src = src;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export default function CrearRifaEmpresarioPage() {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
 
   // Paso actual del asistente (1 a 4)
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
@@ -19,11 +62,12 @@ export default function CrearRifaEmpresarioPage() {
   // 1. Datos del Premio
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [prizeCost, setPrizeCost] = useState('15000000'); // Costo del premio para el comerciante
+  const [prizeCost, setPrizeCost] = useState('1500000'); // Costo del premio para el comerciante
   const [prizePhoto, setPrizePhoto] = useState<string | null>(null);
+  const [compressingPhoto, setCompressingPhoto] = useState(false);
 
-  // 2. Calculadora de Precios y Boletas
-  const [totalTickets, setTotalTickets] = useState(1000);
+  // 2. Calculadora de Precios y Boletas (por defecto 100 boletas para pruebas 1 a 100)
+  const [totalTickets, setTotalTickets] = useState(100);
   const [ticketPrice, setTicketPrice] = useState(25000);
 
   // 3. Gestión Legal y Cobertura
@@ -51,13 +95,19 @@ export default function CrearRifaEmpresarioPage() {
   const netProfit = totalRevenue - coljuegosTax14 - platformFee10 - wompiFee - numericPrizeCost;
   const profitMargin = numericPrizeCost > 0 ? Math.round((netProfit / numericPrizeCost) * 100) : 0;
 
-  // Manejo de foto del premio
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Manejo de foto del premio con compresión HD para cámara móvil y galería
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = () => setPrizePhoto(reader.result as string);
-      reader.readAsDataURL(file);
+    e.target.value = '';
+    if (!file) return;
+    setCompressingPhoto(true);
+    try {
+      const compressed = await compressImageToDataUrl(file, 1080, 0.8);
+      setPrizePhoto(compressed);
+    } catch {
+      setValidationError('No se pudo procesar la imagen. Intenta de nuevo.');
+    } finally {
+      setCompressingPhoto(false);
     }
   };
 
@@ -129,11 +179,36 @@ export default function CrearRifaEmpresarioPage() {
         status: isAiSecretary ? 'en_tramite_coljuegos' : 'active',
       };
 
-      // Guardar en Supabase y capturar el ID oficial generado
+      // Guardar también en la sala Demo en Vivo (/api/demo-raffle) para habilitar compra 1-100 y sorteo en vivo multi-dispositivo
+      let liveSharePath = '';
       let insertedId = `raffle_${Date.now()}`;
       try {
+        const liveRes = await fetch('/api/demo-raffle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: title.trim(),
+            description: description.trim(),
+            merchant: 'Comercio Aliado',
+            city: rafflePayload.city,
+            ticketPrice,
+            totalTickets: Math.min(100, Math.max(10, totalTickets)),
+            imageUrl: prizePhoto || '/galeria-premios-el-ganador-realista.jpg',
+          }),
+        });
+        const liveData = await liveRes.json();
+        if (liveRes.ok && liveData?.raffle?.id) {
+          insertedId = liveData.raffle.id;
+          liveSharePath = liveData.sharePath || `/rifa/${liveData.raffle.id}`;
+        }
+      } catch (e) {
+        console.warn('Demo live sync info:', e);
+      }
+
+      // Respaldo opcional en tabla raffles de Supabase
+      try {
         const { data: dbData, error: dbError } = await supabase.from('raffles').insert([rafflePayload]).select();
-        if (dbData && dbData[0]?.id) {
+        if (!liveSharePath && dbData && dbData[0]?.id) {
           insertedId = dbData[0].id;
         }
         if (dbError) {
@@ -147,12 +222,14 @@ export default function CrearRifaEmpresarioPage() {
       const fullRaffle = {
         ...rafflePayload,
         id: insertedId,
+        sharePath: liveSharePath || undefined,
+        isDemoLive: Boolean(liveSharePath),
         priceCop: `$ ${ticketPrice.toLocaleString('es-CO')}`,
-        timeLabel: '⏳ En Espera de Radicado',
+        timeLabel: liveSharePath ? `🔴 En Vivo · 1 al ${Math.min(100, totalTickets)}` : '⏳ En Espera de Radicado',
         category: 'vehiculos',
-        stage: 'upcoming',
+        stage: liveSharePath ? 'closing_soon' : 'upcoming',
         soldPercent: 0,
-        ballotGrid: totalTickets,
+        ballotGrid: liveSharePath ? Math.min(100, totalTickets) : totalTickets,
         image: prizePhoto || '/galeria-premios-el-ganador-realista.jpg',
       };
 
@@ -205,6 +282,7 @@ export default function CrearRifaEmpresarioPage() {
         totalTickets,
         ticketPrice,
         isPendingColjuegos: isAiSecretary,
+        liveSharePath,
       });
     } catch (err: any) {
       console.error('Error al publicar rifa:', err);
@@ -317,6 +395,25 @@ export default function CrearRifaEmpresarioPage() {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {publishSuccess.liveSharePath && (
+              <Link
+                href={publishSuccess.liveSharePath}
+                style={{
+                  display: 'block',
+                  background: 'linear-gradient(135deg, #10b981 0%, #007AFF 100%)',
+                  color: '#ffffff',
+                  padding: '15px',
+                  borderRadius: '12px',
+                  fontWeight: 900,
+                  fontSize: '0.98rem',
+                  textDecoration: 'none',
+                  boxShadow: '0 6px 18px rgba(16, 185, 129, 0.35)',
+                }}
+              >
+                🎯 Abrir Sala 1–100, Compartir Link y Jugar en Vivo →
+              </Link>
+            )}
+
             <Link
               href="/"
               style={{
@@ -331,7 +428,7 @@ export default function CrearRifaEmpresarioPage() {
                 boxShadow: '0 4px 14px rgba(0, 122, 255, 0.4)',
               }}
             >
-              🏛️ Ver Rifa en Vitrina (Modo Expectativa)
+              🏛️ Ver Rifa en Vitrina
             </Link>
 
             <Link
@@ -395,6 +492,42 @@ export default function CrearRifaEmpresarioPage() {
           📜 Guía Coljuegos ↗
         </Link>
       </header>
+
+      {/* ATAJO RÁPIDO PARA DEMO EN VIVO 1 A 100 */}
+      <div
+        style={{
+          background: isDark ? 'rgba(16,185,129,0.12)' : '#ecfdf5',
+          border: '1.5px solid rgba(16,185,129,0.45)',
+          borderRadius: '14px',
+          padding: '12px 14px',
+          marginBottom: '18px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '10px',
+        }}
+      >
+        <div style={{ fontSize: '0.82rem', lineHeight: 1.4 }}>
+          <strong style={{ color: isDark ? '#34d399' : '#047857' }}>⚡ ¿Vas a hacer demo en vivo con inversionistas?</strong>
+          <div style={{ opacity: 0.85 }}>Crea la rifa en 1 solo paso con foto, boletas 1 a 100, link/QR y sorteo en vivo inmediato.</div>
+        </div>
+        <Link
+          href="/subir-rifa"
+          style={{
+            background: 'linear-gradient(135deg, #10b981 0%, #007AFF 100%)',
+            color: '#ffffff',
+            textDecoration: 'none',
+            padding: '8px 14px',
+            borderRadius: '10px',
+            fontWeight: 900,
+            fontSize: '0.8rem',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          🎯 Subir Rifa Rápida (1–100) →
+        </Link>
+      </div>
 
       {/* BARRA DE PROGRESO DE 4 PASOS (STEP WIZARD) */}
       <div
@@ -566,26 +699,79 @@ export default function CrearRifaEmpresarioPage() {
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '6px' }}>
-                  Foto del Premio (o Factura Comercial):
+                  Foto del Premio (Cámara o Galería):
                 </label>
                 <input
+                  ref={cameraInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handlePhotoUpload}
+                  style={{ display: 'none' }}
+                />
+                <input
+                  ref={galleryInputRef}
                   type="file"
                   accept="image/*"
                   onChange={handlePhotoUpload}
-                  style={{
-                    width: '100%',
-                    padding: '8px',
-                    borderRadius: '10px',
-                    border: '1.5px dashed #007AFF',
-                    background: isDark ? 'rgba(0, 122, 255, 0.08)' : '#f0f9ff',
-                    fontSize: '0.8rem',
-                    cursor: 'pointer',
-                  }}
+                  style={{ display: 'none' }}
                 />
-                {prizePhoto && (
-                  <span style={{ fontSize: '0.75rem', color: '#007AFF', fontWeight: 800, display: 'block', marginTop: '4px' }}>
-                    ✓ Foto cargada correctamente
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() => cameraInputRef.current?.click()}
+                    style={{
+                      padding: '10px 8px',
+                      borderRadius: '10px',
+                      border: '1.5px solid #10b981',
+                      background: isDark ? 'rgba(16, 185, 129, 0.14)' : '#ecfdf5',
+                      color: isDark ? '#34d399' : '#047857',
+                      fontWeight: 800,
+                      fontSize: '0.8rem',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    📷 Tomar Foto
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => galleryInputRef.current?.click()}
+                    style={{
+                      padding: '10px 8px',
+                      borderRadius: '10px',
+                      border: '1.5px solid #007AFF',
+                      background: isDark ? 'rgba(0, 122, 255, 0.14)' : '#eff6ff',
+                      color: isDark ? '#60a5fa' : '#1d4ed8',
+                      fontWeight: 800,
+                      fontSize: '0.8rem',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    🖼️ Galería
+                  </button>
+                </div>
+                {compressingPhoto && (
+                  <span style={{ fontSize: '0.75rem', color: '#38bdf8', fontWeight: 700, display: 'block', marginTop: '6px' }}>
+                    ⏳ Optimizando foto HD...
                   </span>
+                )}
+                {prizePhoto && (
+                  <div style={{ marginTop: '8px' }}>
+                    <img
+                      src={prizePhoto}
+                      alt="Vista previa del premio"
+                      style={{
+                        width: '100%',
+                        height: '120px',
+                        objectFit: 'cover',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(148,163,184,0.3)',
+                      }}
+                    />
+                    <span style={{ fontSize: '0.75rem', color: '#10b981', fontWeight: 800, display: 'block', marginTop: '4px' }}>
+                      ✓ Foto cargada y lista para vitrina y link compartible
+                    </span>
+                  </div>
                 )}
               </div>
             </div>

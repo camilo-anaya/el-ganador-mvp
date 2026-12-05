@@ -335,6 +335,39 @@ create table if not exists public.payment_fraud_strikes (
 create index if not exists payment_fraud_strikes_subject_idx
   on public.payment_fraud_strikes(subject_key, created_at);
 
+-- 15C. RIFAS DEMO EN VIVO MULTI-DISPOSITIVO (CARTÓN 1-100 + SORTEO EN VIVO SHA-256)
+create table if not exists public.demo_live_raffles (
+  id text primary key,
+  title text not null,
+  description text not null default '',
+  merchant text not null default 'Comercio Aliado',
+  city text not null default 'Colombia',
+  ticket_price integer not null default 5000,
+  total_tickets integer not null default 100,
+  image_url text not null default '/galeria-premios-el-ganador-realista.jpg',
+  status text not null default 'open',
+  winner_ticket text,
+  winner_name text,
+  winner_phone text,
+  eligible_hash text,
+  acta_hash text,
+  drawn_at text,
+  created_at text not null
+);
+
+create table if not exists public.demo_live_tickets (
+  id text primary key,
+  raffle_id text not null,
+  ticket_number text not null,
+  buyer_name text not null,
+  buyer_phone text not null default '',
+  ticket_hash text not null,
+  created_at text not null,
+  unique (raffle_id, ticket_number)
+);
+create index if not exists demo_live_tickets_raffle_idx
+  on public.demo_live_tickets(raffle_id, ticket_number);
+
 -- 16. BUCKETS ADICIONALES DE SUPABASE STORAGE (PREMIOS E HISTORIAS)
 insert into storage.buckets (id, name, public)
 values ('product-images', 'product-images', true), ('stories', 'stories', true)
@@ -363,6 +396,8 @@ alter table public.email_logs enable row level security;
 alter table public.password_reset_tokens enable row level security;
 alter table public.payment_fraud_evidence enable row level security;
 alter table public.payment_fraud_strikes enable row level security;
+alter table public.demo_live_raffles enable row level security;
+alter table public.demo_live_tickets enable row level security;
 
 revoke all on table
   public.business_accounts,
@@ -378,7 +413,9 @@ revoke all on table
   public.email_logs,
   public.password_reset_tokens,
   public.payment_fraud_evidence,
-  public.payment_fraud_strikes
+  public.payment_fraud_strikes,
+  public.demo_live_raffles,
+  public.demo_live_tickets
 from anon, authenticated;
 
 -- Lectura pública estrictamente limitada a catálogos/certificados públicos (solo SELECT)

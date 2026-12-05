@@ -69,6 +69,8 @@ const requiredRlsTables = [
   "public.password_reset_tokens",
   "public.payment_fraud_evidence",
   "public.payment_fraud_strikes",
+  "public.demo_live_raffles",
+  "public.demo_live_tickets",
 ];
 let rlsMissing = 0;
 for (const tbl of requiredRlsTables) {
@@ -94,6 +96,12 @@ const mirroredPairs = [
   ["app/api/payments/tickets/route.ts", "src/app/api/payments/tickets/route.ts"],
   ["app/api/auth/google/start/route.ts", "src/app/api/auth/google/start/route.ts"],
   ["app/api/auth/google/callback/route.ts", "src/app/api/auth/google/callback/route.ts"],
+  ["app/api/demo-raffle/route.ts", "src/app/api/demo-raffle/route.ts"],
+  ["app/api/demo-raffle/[id]/route.ts", "src/app/api/demo-raffle/[id]/route.ts"],
+  ["app/subir-rifa/page.tsx", "src/app/subir-rifa/page.tsx"],
+  ["app/rifa/[id]/page.tsx", "src/app/rifa/[id]/page.tsx"],
+  ["app/page.tsx", "src/app/page.tsx"],
+  ["app/empresario/crear-rifa/page.tsx", "src/app/empresario/crear-rifa/page.tsx"],
 ];
 let driftCount = 0;
 for (const [a, b] of mirroredPairs) {

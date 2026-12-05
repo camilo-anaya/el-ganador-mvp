@@ -41,6 +41,18 @@ export default function DesktopSidebar() {
       <div className="toc-section">
         <span className="toc-heading">📌 ACCESOS Y VITRINA</span>
         <nav className="toc-nav-list">
+          <Link
+            href="/subir-rifa"
+            className={`toc-link ${pathname === '/subir-rifa' ? 'active' : ''}`}
+            style={{
+              background: 'linear-gradient(135deg, #10b981 0%, #007AFF 100%)',
+              color: '#ffffff',
+              fontWeight: 900,
+              marginBottom: '4px',
+            }}
+          >
+            <span>🎁</span> Subir Rifa en Vivo (1–100)
+          </Link>
           <Link href="/" className={`toc-link ${pathname === '/' ? 'active' : ''}`}>
             <span>🏠</span> Inicio / Vitrina
           </Link>

@@ -55,6 +55,9 @@ interface CompactRaffleItem {
   description?: string;
   ballotGrid?: number;
   photos?: string[];
+  sharePath?: string;
+  isDemoLive?: boolean;
+  soldCountDirect?: number;
 }
 
 const MERCHANT_STORIES: MerchantStory[] = [
@@ -766,6 +769,50 @@ export default function CompactWhiteMarketplacePage() {
 
   const [activeStoriesList, setActiveStoriesList] = useState<MerchantStory[]>(MERCHANT_STORIES);
   const [customRaffles, setCustomRaffles] = useState<CompactRaffleItem[]>([]);
+  const [cloudDemoRaffles, setCloudDemoRaffles] = useState<CompactRaffleItem[]>([]);
+
+  // Sincronizar rifas demo en vivo desde la nube (/api/demo-raffle) para que aparezcan en todos los teléfonos
+  useEffect(() => {
+    let active = true;
+    const loadCloudDemoRaffles = async () => {
+      try {
+        const res = await fetch('/api/demo-raffle', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!active || !Array.isArray(data?.raffles)) return;
+        const mapped: CompactRaffleItem[] = data.raffles.map((r: any) => {
+          const total = Math.max(10, Number(r.total_tickets) || 100);
+          const sold = Number(r.sold_count) || 0;
+          const pct = Math.min(100, Math.round((sold / total) * 100));
+          return {
+            id: String(r.id),
+            title: String(r.title || 'Rifa en Vivo'),
+            description: String(r.description || ''),
+            merchant: String(r.merchant || 'Comercio Aliado'),
+            city: String(r.city || 'Colombia'),
+            priceCop: `$ ${Number(r.ticket_price || 5000).toLocaleString('es-CO')}`,
+            soldPercent: pct,
+            soldCountDirect: sold,
+            timeLabel: r.status === 'drawn' ? `🏆 Ganador #${r.winner_ticket || 'OK'}` : `🔴 En Vivo · 1 al ${total}`,
+            category: 'tech',
+            image: r.image_url || '/galeria-premios-el-ganador-realista.jpg',
+            stage: 'closing_soon',
+            ballotGrid: total,
+            sharePath: `/rifa/${r.id}`,
+            isDemoLive: true,
+          };
+        });
+        setCloudDemoRaffles(mapped);
+      } catch {}
+    };
+    loadCloudDemoRaffles();
+    const onUpdated = () => { void loadCloudDemoRaffles(); };
+    window.addEventListener('elganador_raffles_updated', onUpdated);
+    return () => {
+      active = false;
+      window.removeEventListener('elganador_raffles_updated', onUpdated);
+    };
+  }, []);
 
   // Sincronización continua de Rifas creadas en localStorage (unificando ambas llaves)
   useEffect(() => {
@@ -965,12 +1012,19 @@ export default function CompactWhiteMarketplacePage() {
   }, []);
 
   const handleOpenTicketModal = (raffle: CompactRaffleItem) => {
+    // Las rifas subidas en modo Demo en Vivo (/rifa/[id]) abren directo la sala interactiva 1-100 multi-dispositivo
+    if (raffle.isDemoLive || raffle.id.startsWith('demo-') || raffle.sharePath) {
+      if (typeof window !== 'undefined') {
+        window.location.href = raffle.sharePath || `/rifa/${raffle.id}`;
+      }
+      return;
+    }
     const liveSession = activeSession.loggedIn ? activeSession : readClientSessionSync();
     if (!liveSession.loggedIn) {
       setAuthGate({
         open: true,
         title: 'Inicia sesión para comprar tu boleta',
-        subtitle: `Regístrate o entra en 2 segundos para participar en "${raffle.title}", sellar tus números con SHA-256 y recibir tu comprobante oficial de Wompi.`,
+        subtitle: `Regístrate o entra en 2 segundos para participar en "${raffle.title}", sellar tus números con SHA-256 y probar la reserva en Modo Demo Comercial.`,
         returnPath: `/?comprar=${encodeURIComponent(raffle.id)}`,
       });
       return;
@@ -1367,9 +1421,16 @@ export default function CompactWhiteMarketplacePage() {
 
   const liveRoomsList = feed?.liveRooms ?? LIVE_MINI_ROOMS;
   const apiRaffles = feed?.raffles ?? [];
-  const existingIds = new Set([...customRaffles.map((r) => r.id), ...apiRaffles.map((r) => r.id)]);
+  const cloudDemoIds = new Set(cloudDemoRaffles.map((r) => r.id));
+  const dedupedCustom = customRaffles.filter((r) => !cloudDemoIds.has(r.id));
+  const existingIds = new Set([
+    ...cloudDemoRaffles.map((r) => r.id),
+    ...dedupedCustom.map((r) => r.id),
+    ...apiRaffles.map((r) => r.id),
+  ]);
   const rafflesList = [
-    ...customRaffles,
+    ...cloudDemoRaffles,
+    ...dedupedCustom,
     ...apiRaffles,
     ...RAFFLES_CATALOG.filter((r) => !existingIds.has(r.id)),
   ];
@@ -1399,7 +1460,16 @@ export default function CompactWhiteMarketplacePage() {
   const upcomingBlock2 = upcomingRaffles.slice(5, 9);
   const upcomingBlock3 = upcomingRaffles.slice(9);
 
-  const renderRaffleCard = (item: CompactRaffleItem, variant: 'urgent' | 'upcoming') => (
+  const renderRaffleCard = (item: CompactRaffleItem, variant: 'urgent' | 'upcoming') => {
+    const isLiveDemoCard = Boolean(item.isDemoLive || item.id.startsWith('demo-') || item.sharePath);
+    const openCard = () => {
+      if (isLiveDemoCard && typeof window !== 'undefined') {
+        window.location.href = item.sharePath || `/rifa/${item.id}`;
+        return;
+      }
+      setSelectedRaffleDetail(item);
+    };
+    return (
     <article
       key={item.id}
       id={`raffle-${item.id}`}
@@ -1411,9 +1481,9 @@ export default function CompactWhiteMarketplacePage() {
     >
       <div
         className="compact-raffle-media"
-        onClick={() => setSelectedRaffleDetail(item)}
+        onClick={openCard}
         style={{ cursor: 'pointer' }}
-        title="Ver detalle del sorteo"
+        title={isLiveDemoCard ? 'Abrir sala en vivo 1-100 y jugar' : 'Ver detalle del sorteo'}
       >
         <img src={item.image} alt={item.title} loading="lazy" decoding="async" />
         <span className={variant === 'urgent' ? 'urgent-time-badge' : 'compact-date-badge'}>
@@ -1438,16 +1508,19 @@ export default function CompactWhiteMarketplacePage() {
           </button>
         </div>
         <h3
-          onClick={() => setSelectedRaffleDetail(item)}
+          onClick={openCard}
           style={{ cursor: 'pointer' }}
-          title="Ver detalle del sorteo"
+          title={isLiveDemoCard ? 'Abrir sala en vivo 1-100 y jugar' : 'Ver detalle del sorteo'}
         >
           {item.title}
         </h3>
 
         {(() => {
           const grid = item.ballotGrid || 100;
-          const soldCount = Math.round((grid * item.soldPercent) / 100);
+          const soldCount =
+            typeof item.soldCountDirect === 'number'
+              ? item.soldCountDirect
+              : Math.round((grid * item.soldPercent) / 100);
           const remainingCount = Math.max(0, grid - soldCount);
           return (
             <div className="progress-container">
@@ -1472,7 +1545,9 @@ export default function CompactWhiteMarketplacePage() {
               fontWeight: 800,
               padding: '6px 14px',
               borderRadius: '8px',
-              background: '#007AFF',
+              background: isLiveDemoCard
+                ? 'linear-gradient(135deg, #10b981 0%, #007AFF 100%)'
+                : '#007AFF',
               color: '#ffffff',
               border: 'none',
               cursor: 'pointer',
@@ -1480,7 +1555,7 @@ export default function CompactWhiteMarketplacePage() {
               whiteSpace: 'nowrap',
             }}
           >
-            Comprar
+            {isLiveDemoCard ? `🎟️ Jugar 1–${item.ballotGrid || 100}` : 'Comprar'}
           </button>
           <button
             type="button"
@@ -1518,6 +1593,7 @@ export default function CompactWhiteMarketplacePage() {
       </div>
     </article>
   );
+  };
 
   return (
     <div className="app-shell">
@@ -1871,6 +1947,24 @@ export default function CompactWhiteMarketplacePage() {
             </div>
 
             <nav style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <Link
+                href="/subir-rifa"
+                onClick={() => setShowMobileMenu(false)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  padding: '12px 14px',
+                  borderRadius: '12px',
+                  textDecoration: 'none',
+                  color: '#ffffff',
+                  fontWeight: 900,
+                  background: 'linear-gradient(135deg, #10b981 0%, #007AFF 100%)',
+                  boxShadow: '0 4px 14px rgba(16,185,129,0.28)',
+                }}
+              >
+                <span>🎁</span> Subir Rifa en Vivo (1–100)
+              </Link>
               <Link href="/" onClick={() => setShowMobileMenu(false)} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '10px', textDecoration: 'none', color: 'inherit', fontWeight: 600 }}>
                 <span>🏠</span> Inicio / Vitrina
               </Link>
@@ -2067,6 +2161,64 @@ export default function CompactWhiteMarketplacePage() {
               </span>
             </button>
 
+            {/* Botón Directo: Subir Rifa Demo en Vivo (Foto + 1 a 100 + Link + Jugar Ya) */}
+            <Link
+              href="/subir-rifa"
+              className="story-bubble-btn"
+              title="Subir nueva rifa con cámara/galería, boletas 1 a 100 y sorteo en vivo"
+              style={{ flexShrink: 0, textDecoration: 'none' }}
+            >
+              <div
+                className="story-gradient-ring"
+                style={{
+                  background: 'linear-gradient(135deg, #10b981 0%, #007AFF 100%)',
+                  position: 'relative',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <div
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    borderRadius: '50%',
+                    background: theme === 'dark' ? '#0f172a' : '#ecfdf5',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '22px',
+                  }}
+                >
+                  🎁
+                </div>
+                <span
+                  style={{
+                    position: 'absolute',
+                    bottom: '0px',
+                    right: '0px',
+                    width: '20px',
+                    height: '20px',
+                    borderRadius: '50%',
+                    background: '#10b981',
+                    color: '#ffffff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '13px',
+                    fontWeight: 900,
+                    border: '2px solid #ffffff',
+                    boxShadow: '0 2px 5px rgba(0,0,0,0.3)',
+                  }}
+                >
+                  +
+                </span>
+              </div>
+              <span className="story-name-dark" style={{ fontWeight: 800, color: '#10b981' }}>
+                Subir Rifa
+              </span>
+            </Link>
+
             {activeStoriesList.map((story, idx) => (
               <button
                 key={story.id}
@@ -2129,6 +2281,74 @@ export default function CompactWhiteMarketplacePage() {
             ))}
           </DesktopScrollStrip>
         </div>
+
+        {/* BANNER INTERACTIVO: PRUEBA EN VIVO · SUBIR RIFA 1 A 100 Y JUGAR AL INSTANTE */}
+        <section
+          aria-label="Rifas Demo en Vivo"
+          style={{
+            margin: '10px 14px 4px',
+            padding: '14px 16px',
+            borderRadius: '18px',
+            background:
+              theme === 'dark'
+                ? 'linear-gradient(135deg, rgba(16,185,129,0.14) 0%, rgba(0,122,255,0.16) 100%)'
+                : 'linear-gradient(135deg, #ecfdf5 0%, #eff6ff 100%)',
+            border:
+              theme === 'dark'
+                ? '1px solid rgba(16,185,129,0.38)'
+                : '1.5px solid rgba(16,185,129,0.42)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '12px',
+          }}
+        >
+          <div style={{ flex: '1 1 230px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  background: '#10b981',
+                  color: '#ffffff',
+                  fontSize: '0.68rem',
+                  fontWeight: 900,
+                  padding: '3px 9px',
+                  borderRadius: '999px',
+                  letterSpacing: '0.04em',
+                }}
+              >
+                🎯 DEMO EN VIVO · 1 A 100
+              </span>
+              <span style={{ fontSize: '0.76rem', fontWeight: 700, opacity: 0.85 }}>
+                {cloudDemoRaffles.length > 0
+                  ? `${cloudDemoRaffles.length} rifa${cloudDemoRaffles.length > 1 ? 's' : ''} lista${cloudDemoRaffles.length > 1 ? 's' : ''} para jugar ahora`
+                  : 'Sube foto, comparte link y juega al instante'}
+              </span>
+            </div>
+            <h2 style={{ margin: '6px 0 2px', fontSize: '1rem', fontWeight: 900 }}>
+              Crea una rifa en 10 segundos y juégala en vivo con tus invitados
+            </h2>
+            <p style={{ margin: 0, fontSize: '0.78rem', opacity: 0.85, lineHeight: 1.4 }}>
+              Toma foto real, genera tu link o QR del 01 al 100, cada persona escoge su boleta en su celular y sacas el ganador en el mismo momento.
+            </p>
+          </div>
+          <Link
+            href="/subir-rifa"
+            style={{
+              background: 'linear-gradient(135deg, #10b981 0%, #007AFF 100%)',
+              color: '#ffffff',
+              textDecoration: 'none',
+              padding: '11px 16px',
+              borderRadius: '12px',
+              fontWeight: 900,
+              fontSize: '0.84rem',
+              whiteSpace: 'nowrap',
+              boxShadow: '0 6px 18px rgba(16,185,129,0.32)',
+            }}
+          >
+            📸 + Subir Rifa Ahora
+          </Link>
+        </section>
 
         {/* SECCIÓN 1: MINI RECUADROS COMPACTOS DE 🔴 SORTEOS EN VIVO */}
         <section id="estacion-en-vivo" className="station-block-premium station-live" aria-label="Sorteos en vivo">
@@ -3549,10 +3769,17 @@ export default function CompactWhiteMarketplacePage() {
               </p>
 
               {/* Botones de Redes Sociales */}
+              {(() => {
+                const origin = typeof window !== 'undefined' ? window.location.origin : 'https://el-ganador-mvp.vercel.app';
+                const directShareUrl = shareModalItem.id.startsWith('demo-')
+                  ? `${origin}/rifa/${shareModalItem.id}`
+                  : `${origin}/?sorteo=${shareModalItem.id}`;
+                return (
+                <>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px', marginBottom: '16px' }}>
                 <a
                   href={`https://api.whatsapp.com/send?text=${encodeURIComponent(
-                    `¡Participa en este sorteo oficial de El Ganador! 🎟️ ${shareModalItem.title} (${shareModalItem.priceCop}) de ${shareModalItem.merchant}: ${typeof window !== 'undefined' ? window.location.origin : 'https://elganador.co'}/?sorteo=${shareModalItem.id}`
+                    `¡Participa en este sorteo oficial de El Ganador! 🎟️ ${shareModalItem.title} (${shareModalItem.priceCop}) de ${shareModalItem.merchant}: ${directShareUrl}`
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -3574,9 +3801,7 @@ export default function CompactWhiteMarketplacePage() {
                 </a>
 
                 <a
-                  href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(
-                    `${typeof window !== 'undefined' ? window.location.origin : 'https://elganador.co'}/?sorteo=${shareModalItem.id}`
-                  )}`}
+                  href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(directShareUrl)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{
@@ -3598,7 +3823,7 @@ export default function CompactWhiteMarketplacePage() {
 
                 <a
                   href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(
-                    `¡Sorteo activo en El Ganador! 🎟️ ${shareModalItem.title} (${shareModalItem.priceCop}): ${typeof window !== 'undefined' ? window.location.origin : 'https://elganador.co'}/?sorteo=${shareModalItem.id}`
+                    `¡Sorteo activo en El Ganador! 🎟️ ${shareModalItem.title} (${shareModalItem.priceCop}): ${directShareUrl}`
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -3621,9 +3846,7 @@ export default function CompactWhiteMarketplacePage() {
                 </a>
 
                 <a
-                  href={`https://t.me/share/url?url=${encodeURIComponent(
-                    `${typeof window !== 'undefined' ? window.location.origin : 'https://elganador.co'}/?sorteo=${shareModalItem.id}`
-                  )}&text=${encodeURIComponent(shareModalItem.title)}`}
+                  href={`https://t.me/share/url?url=${encodeURIComponent(directShareUrl)}&text=${encodeURIComponent(shareModalItem.title)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{
@@ -3652,7 +3875,7 @@ export default function CompactWhiteMarketplacePage() {
                 <input
                   type="text"
                   readOnly
-                  value={`${typeof window !== 'undefined' ? window.location.origin : 'https://elganador.co'}/?sorteo=${shareModalItem.id}`}
+                  value={directShareUrl}
                   style={{
                     flex: 1,
                     background: '#18181b',
@@ -3666,8 +3889,7 @@ export default function CompactWhiteMarketplacePage() {
                 <button
                   type="button"
                   onClick={() => {
-                    const url = `${typeof window !== 'undefined' ? window.location.origin : 'https://elganador.co'}/?sorteo=${shareModalItem.id}`;
-                    navigator.clipboard?.writeText(url);
+                    navigator.clipboard?.writeText(directShareUrl);
                     setCopiedLink(true);
                     setTimeout(() => setCopiedLink(false), 2000);
                   }}
@@ -3685,6 +3907,9 @@ export default function CompactWhiteMarketplacePage() {
                   {copiedLink ? '¡Copiado! ✓' : 'Copiar'}
                 </button>
               </div>
+              </>
+                );
+              })()}
             </div>
           </div>
         </div>
