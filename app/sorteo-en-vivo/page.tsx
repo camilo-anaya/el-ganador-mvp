@@ -1341,6 +1341,24 @@ export default function LiveDrawDemoPage() {
                   raffleTitle: r.title,
                 });
               } else {
+                const lateTicket = generateWinnerTicket({
+                  drawId: r.id,
+                  winnerNumber: winStr,
+                  cartonSize: total,
+                  seedHex: r.actaHash,
+                  listHash: r.eligibleHash || r.actaHash,
+                  prizeTitle: r.title,
+                  prizeImage: r.image,
+                  prizeDescription: r.description,
+                  merchantName: r.merchant,
+                  ticketPriceCop: Number(r.ticketPrice || 10000),
+                  buyerName: winObj.name,
+                  buyerPhone: winObj.phone,
+                  buyerCity: r.city,
+                  actaHash: r.actaHash,
+                  isDemoSimulation: true,
+                });
+                setWinnerTicket(lateTicket);
                 setDisplayNumber(winStr);
                 setWinner(winStr);
                 setAuditHash(r.actaHash);
@@ -2130,14 +2148,24 @@ export default function LiveDrawDemoPage() {
       },
     };
 
-    // 5. Generar el Tiquete Oficial del Comprador (Cumplimiento Ley 643 de 2001 y Ley 1581 Habeas Data)
+    // 5. Generar el Tiquete Oficial del Comprador con el ARTÍCULO REAL que se está jugando
     const rouletteSlotNum = String(chosenIndex + 1).padStart(2, "0");
     const generatedTicket = generateWinnerTicket({
-      drawId,
+      drawId: linkedDemoRaffle?.id || drawId,
       winnerNumber: currentMode === "ruleta" ? rouletteSlotNum : selected,
       cartonSize: currentMode === "balotas" ? currentCartonSize : currentWheelSize,
       seedHex,
       listHash: calculatedListHash,
+      prizeTitle: linkedDemoRaffle?.title || forcedSelection?.raffleTitle || activeDrawTitle || "Premio Oficial El Ganador",
+      prizeImage: linkedDemoRaffle?.image || activeDraw?.image_url || undefined,
+      prizeDescription: linkedDemoRaffle?.description || activeDraw?.description || undefined,
+      merchantName: linkedDemoRaffle?.merchant || activeDraw?.admin || "El Ganador Oficial",
+      ticketPriceCop: linkedDemoRaffle?.ticketPrice || activeUnitPrice,
+      buyerName: forcedSelection?.winnerName,
+      buyerPhone: forcedSelection?.winnerPhone,
+      buyerCity: linkedDemoRaffle?.city,
+      actaHash: forcedSelection?.actaHash,
+      isDemoSimulation: Boolean(linkedDemoRaffle),
     });
 
     return {
@@ -3383,23 +3411,41 @@ export default function LiveDrawDemoPage() {
                     Acta SHA-256: <code style={{ color: "#34d399" }}>{linkedDemoWinner.actaHash.slice(0, 32)}...</code>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  disabled={resettingDemoRaffle}
-                  onClick={handleResetLinkedDemoRaffle}
-                  style={{
-                    padding: "10px 14px",
-                    borderRadius: "10px",
-                    border: "none",
-                    background: "linear-gradient(135deg, #10b981 0%, #007AFF 100%)",
-                    color: "#ffffff",
-                    fontWeight: 900,
-                    fontSize: "12.5px",
-                    cursor: "pointer",
-                  }}
-                >
-                  {resettingDemoRaffle ? "⏳ Reiniciando..." : "🔄 Jugar Nueva Ronda"}
-                </button>
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowTicketModal(true)}
+                    style={{
+                      padding: "10px 14px",
+                      borderRadius: "10px",
+                      border: "1.5px solid #f5b82e",
+                      background: "rgba(245,184,46,0.2)",
+                      color: "#fde68a",
+                      fontWeight: 900,
+                      fontSize: "12.5px",
+                      cursor: "pointer",
+                    }}
+                  >
+                    🎫 Ver Tiquete Ganador
+                  </button>
+                  <button
+                    type="button"
+                    disabled={resettingDemoRaffle}
+                    onClick={handleResetLinkedDemoRaffle}
+                    style={{
+                      padding: "10px 14px",
+                      borderRadius: "10px",
+                      border: "none",
+                      background: "linear-gradient(135deg, #10b981 0%, #007AFF 100%)",
+                      color: "#ffffff",
+                      fontWeight: 900,
+                      fontSize: "12.5px",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {resettingDemoRaffle ? "⏳ Reiniciando..." : "🔄 Jugar Nueva Ronda"}
+                  </button>
+                </div>
               </div>
             ) : (
               <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" }}>
@@ -5734,10 +5780,36 @@ export default function LiveDrawDemoPage() {
                   </span>
                 </div>
 
-                {/* SECCIÓN NÚMERO GANADOR Y PLAN DE PREMIOS */}
+                {/* SECCIÓN NÚMERO GANADOR Y ARTÍCULO EN JUEGO */}
                 <div className="ticketWinnerSection">
-                  <span className="ticketPrizeBadge">● NÚMERO OFICIAL ADJUDICADO ●</span>
-                  <p className="ticketPrizeTitle" style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>{winnerTicket.prizeTitle}</p>
+                  <span className="ticketPrizeBadge">● ARTÍCULO EN JUEGO · NÚMERO OFICIAL ADJUDICADO ●</span>
+                  {winnerTicket.prizeImage && (
+                    <div
+                      style={{
+                        margin: "10px auto 8px",
+                        width: "100%",
+                        maxWidth: "240px",
+                        borderRadius: "12px",
+                        overflow: "hidden",
+                        border: "2px solid #0f172a",
+                        background: "#f1f5f9",
+                      }}
+                    >
+                      <img
+                        src={winnerTicket.prizeImage}
+                        alt={winnerTicket.prizeTitle}
+                        style={{ width: "100%", height: "130px", objectFit: "cover", display: "block" }}
+                      />
+                    </div>
+                  )}
+                  <p className="ticketPrizeTitle" style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>
+                    🎁 {winnerTicket.prizeTitle}
+                  </p>
+                  {winnerTicket.prizeDescription && (
+                    <p style={{ margin: "0 0 8px", fontSize: "11px", color: "#334155", lineHeight: 1.35 }}>
+                      {winnerTicket.prizeDescription}
+                    </p>
+                  )}
                   <div className="ticketNumberBox">
                     <span className="ticketNumberLabel" style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>BOLETA GANADORA DEL SORTEO</span>
                     <div className="ticketWinnerNumber" style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>

@@ -25,6 +25,10 @@ export interface WinnerTicket {
   paymentMethod: string;
   paymentRef: string;
   prizeTitle: string;
+  prizeImage?: string;
+  prizeDescription?: string;
+  merchantName?: string;
+  isDemoSimulation?: boolean;
   ticketPrice: string;
   cartonSize: number;
   seriesRange: string;
@@ -144,18 +148,49 @@ export function generateWinnerTicket(params: {
   cartonSize: number;
   seedHex: string;
   listHash: string;
+  prizeTitle?: string;
+  prizeImage?: string;
+  prizeDescription?: string;
+  merchantName?: string;
+  ticketPriceCop?: number;
+  buyerName?: string;
+  buyerPhone?: string;
+  buyerCity?: string;
+  actaHash?: string;
+  isDemoSimulation?: boolean;
 }): WinnerTicket {
-  const { drawId, winnerNumber, cartonSize, seedHex, listHash } = params;
+  const {
+    drawId,
+    winnerNumber,
+    cartonSize,
+    seedHex,
+    listHash,
+    prizeTitle: customPrizeTitle,
+    prizeImage,
+    prizeDescription,
+    merchantName,
+    ticketPriceCop,
+    buyerName: customBuyerName,
+    buyerPhone: customBuyerPhone,
+    buyerCity: customBuyerCity,
+    actaHash,
+    isDemoSimulation,
+  } = params;
 
-  // Selección pseudo-determinista del comprador oficial basado en el número ganador
+  // Selección del comprador real (si viene de una rifa conectada) o comprador de muestra
   const numVal = parseInt(winnerNumber, 10) || 1;
   const buyerIndex = (numVal * 7 + drawId.length) % SAMPLE_BUYERS.length;
-  const buyer = SAMPLE_BUYERS[buyerIndex];
+  const sampleBuyer = SAMPLE_BUYERS[buyerIndex];
+  const resolvedBuyerName = (customBuyerName || "").trim() || sampleBuyer.name;
+  const resolvedBuyerPhone = (customBuyerPhone || "").trim() || (customBuyerName ? "Verificado en sala en vivo" : sampleBuyer.phone);
+  const resolvedBuyerCity = (customBuyerCity || "").trim() || sampleBuyer.city;
+  const resolvedBuyerDoc = customBuyerName ? "Titular Verificado en Simulación" : sampleBuyer.doc;
+  const resolvedBuyerEmail = customBuyerName ? "Participante registrado en vivo" : sampleBuyer.email;
 
   // Folio consecutivo oficial de venta
   const saleNumber = 70000 + ((numVal * 83 + 1429) % 29999);
-  const saleId = `VTA-2026-${saleNumber}-COL`;
-  const paymentRef = `PSE-COL-${900000 + ((numVal * 97) % 99999)}`;
+  const saleId = isDemoSimulation ? `DEMO-2026-${saleNumber}` : `VTA-2026-${saleNumber}-COL`;
+  const paymentRef = isDemoSimulation ? `SIM-LIVE-${900000 + ((numVal * 97) % 99999)}` : `PSE-COL-${900000 + ((numVal * 97) % 99999)}`;
 
   // Fecha y hora de compra anterior al sorteo
   const now = new Date();
@@ -182,38 +217,51 @@ export function generateWinnerTicket(params: {
     hour12: true,
   });
 
-  const startNum = cartonSize === 99 ? "01" : cartonSize === 1000 ? "0001" : "001";
-  const endNum = cartonSize === 99 ? "99" : cartonSize === 1000 ? "1000" : String(cartonSize).padStart(3, "0");
+  const padLen = Math.max(2, String(cartonSize).length);
+  const startNum = "1".padStart(padLen, "0");
+  const endNum = String(cartonSize).padStart(padLen, "0");
   const seriesRange = `Del ${startNum} al ${endNum} (${cartonSize} Boletas)`;
 
   const barcodeDigits = `(01)7701234${saleNumber}(10)${winnerNumber.padStart(4, "0")}`;
   const barcodeSvg = generateBarcodeSvg(`${saleId} · ${barcodeDigits}`);
-  const securityHash = (seedHex + listHash).slice(0, 28).toUpperCase();
+  const securityHash = ((actaHash || (seedHex + listHash)).slice(0, 28)).toUpperCase();
+  const resolvedPrizeTitle =
+    (customPrizeTitle || "").trim() || "PREMIO OFICIAL EL GANADOR";
+  const resolvedTicketPrice =
+    typeof ticketPriceCop === "number" && ticketPriceCop > 0
+      ? `$${ticketPriceCop.toLocaleString("es-CO")} COP${isDemoSimulation ? " (Simulación Demo sin cobro)" : " (IVA e Impuestos de Ley incluidos)"}`
+      : "$25.000 COP (IVA e Impuestos de Ley incluidos)";
 
   return {
     ticketNumber: winnerNumber,
-    buyerName: buyer.name,
-    buyerNameMasked: maskName(buyer.name),
-    buyerDocument: buyer.doc,
-    buyerDocumentMasked: maskDocument(buyer.doc),
-    buyerPhone: buyer.phone,
-    buyerPhoneMasked: maskPhone(buyer.phone),
-    buyerCity: buyer.city,
-    buyerEmail: buyer.email,
-    buyerEmailMasked: maskEmail(buyer.email),
+    buyerName: resolvedBuyerName,
+    buyerNameMasked: customBuyerName ? resolvedBuyerName : maskName(resolvedBuyerName),
+    buyerDocument: resolvedBuyerDoc,
+    buyerDocumentMasked: customBuyerName ? resolvedBuyerDoc : maskDocument(resolvedBuyerDoc),
+    buyerPhone: resolvedBuyerPhone,
+    buyerPhoneMasked: customBuyerName ? resolvedBuyerPhone : maskPhone(resolvedBuyerPhone),
+    buyerCity: resolvedBuyerCity,
+    buyerEmail: resolvedBuyerEmail,
+    buyerEmailMasked: customBuyerName ? resolvedBuyerEmail : maskEmail(resolvedBuyerEmail),
     habeasDataNotice: "Datos personales protegidos bajo la Ley 1581 de 2012 (Habeas Data). Enmascaramiento activo para salvaguardar la seguridad del ganador.",
     saleId,
     saleDate: saleDateFormatted,
     drawDate: drawDateFormatted,
-    terminalId: `Plataforma Oficial Autorizada por Coljuegos / Terminal Virtual Certificada N° ${4100 + (numVal % 90)}`,
-    operatorName: "EL GANADOR S.A.S.",
+    terminalId: isDemoSimulation
+      ? `Sala Interactiva Demo EL GANADOR · Terminal Virtual #${4100 + (numVal % 90)}`
+      : `Plataforma Oficial Autorizada por Coljuegos / Terminal Virtual Certificada N° ${4100 + (numVal % 90)}`,
+    operatorName: (merchantName || "").trim() ? `${merchantName!.trim().toUpperCase()} · EL GANADOR` : "EL GANADOR S.A.S.",
     operatorNit: "NIT: 901.842.109-4",
-    resolutionNumber: "Resolución Oficial Coljuegos N° 2026-COL-0482",
-    contractNumber: "Contrato de Concesión Coljuegos N° C-2026-89",
-    paymentMethod: "Transacción Electrónica PSE / Nequi Aprobada",
+    resolutionNumber: isDemoSimulation ? "Modo Demostración Comercial (Sin Recaudo Real)" : "Resolución Oficial Coljuegos N° 2026-COL-0482",
+    contractNumber: isDemoSimulation ? "Simulación Multi-Dispositivo Verificada SHA-256" : "Contrato de Concesión Coljuegos N° C-2026-89",
+    paymentMethod: isDemoSimulation ? "Reserva Demo Verificada (Sin Cobro)" : "Transacción Electrónica PSE / Nequi Aprobada",
     paymentRef,
-    prizeTitle: "CAMIONETA TOYOTA HILUX 4X4 0KM MOD. 2026 + $15.000.000 COP",
-    ticketPrice: "$25.000 COP (IVA e Impuestos de Ley incluidos)",
+    prizeTitle: resolvedPrizeTitle,
+    prizeImage: prizeImage || undefined,
+    prizeDescription: prizeDescription || undefined,
+    merchantName: merchantName || "El Ganador Oficial",
+    isDemoSimulation: Boolean(isDemoSimulation),
+    ticketPrice: resolvedTicketPrice,
     cartonSize,
     seriesRange,
     drawId,

@@ -9,21 +9,31 @@ import { supabase } from '@/lib/supabase';
 import CalendarReminderButton from '../components/CalendarReminderButton';
 import WhatsAppReceiptButton from '../components/WhatsAppReceiptButton';
 import SocialShareModal from '../components/SocialShareModal';
+import {
+  fetchActiveSession,
+  readClientSessionSync,
+  savePostLoginReturn,
+  type ActiveClientSession,
+} from '@/lib/clientAuth';
 
 interface UserTicket {
   id: string;
   raffleTitle: string;
+  prizeImage?: string;
+  buyerName?: string;
+  sharePath?: string;
+  isDemo?: boolean;
   merchant: string;
   numbers: string[];
   drawDate: string;
-  status: 'pagada' | 'apartada' | 'pendiente_pago' | 'PAGADA' | 'APARTADA';
+  status: 'pagada' | 'apartada' | 'pendiente_pago' | 'PAGADA' | 'APARTADA' | 'demo_aprobada';
   hashSha256: string;
   priceCop: string;
 }
 
 const isTicketPaid = (status: string) => {
   const s = (status || '').toLowerCase();
-  return s === 'pagada' || s === 'paid';
+  return s === 'pagada' || s === 'paid' || s === 'demo_aprobada';
 };
 
 const MY_TICKETS: UserTicket[] = [];
@@ -33,6 +43,29 @@ export default function MisBoletasClientePage() {
   const [ticketsList, setTicketsList] = useState<UserTicket[]>(MY_TICKETS);
   const [payingTicketId, setPayingTicketId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [session, setSession] = useState<ActiveClientSession>(() => readClientSessionSync());
+  const [authChecked, setAuthChecked] = useState(false);
+  const [isWompiReturn, setIsWompiReturn] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (typeof window !== 'undefined') {
+      const p = new URLSearchParams(window.location.search);
+      if (p.get('ref') || p.get('id') || p.get('status')) {
+        setIsWompiReturn(true);
+      }
+    }
+    fetchActiveSession()
+      .then((s) => {
+        if (active) setSession(s);
+      })
+      .finally(() => {
+        if (active) setAuthChecked(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let localTickets: UserTicket[] = [];
@@ -49,55 +82,98 @@ export default function MisBoletasClientePage() {
     // Filtrar boletas de prueba temporales residuales
     localTickets = localTickets.filter((t) => !t.id.startsWith('TKT-PILOT'));
 
-    let hasUpdated = false;
+    setTicketsList(localTickets);
 
-    // Detección automática al volver de Wompi con parámetros de redirección
-    if (typeof window !== 'undefined') {
+    // Verificación estricta en servidor al volver de Wompi (nunca confiar solo en ?status=aprobado ni generar hashes en cliente)
+    let cancelledVerify = false;
+    const verifyPendingPaymentWithServer = async () => {
+      if (typeof window === 'undefined') return;
       const params = new URLSearchParams(window.location.search);
-      const wompiTxId = params.get('id');
-      const refParam = params.get('ref');
-      const statusParam = (params.get('status') || '').toLowerCase();
-
-      const isApprovedParam = statusParam === 'aprobado' || statusParam === 'approved';
-
-      if (isApprovedParam || wompiTxId || refParam) {
-        if (refParam && !localTickets.some((t) => t.id === refParam || t.id.includes(refParam))) {
-          hasUpdated = true;
-          localTickets.unshift({
-            id: refParam,
-            raffleTitle: 'Sorteo Oficial El Ganador',
-            merchant: 'El Ganador Colombia (Oficial Verificado)',
-            numbers: ['01'],
-            drawDate: 'Próximo sorteo en vivo',
-            status: 'pagada',
-            hashSha256: Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join(''),
-            priceCop: '$ 35.000 COP',
-          });
+      const wompiTxId = (params.get('id') || '').trim();
+      const savedPendingRef = (() => {
+        try {
+          return localStorage.getItem('elganador_pending_wompi_ref') || '';
+        } catch {
+          return '';
         }
+      })();
+      const refParam = (params.get('ref') || params.get('reference') || savedPendingRef || '').trim();
+      if (!wompiTxId && !refParam) return;
 
-        localTickets = localTickets.map((t) => {
-          const matchRef = refParam && (t.id === refParam || t.id.includes(refParam));
-          if (matchRef || isApprovedParam) {
-            hasUpdated = true;
-            return {
-              ...t,
-              status: 'pagada' as const,
-              hashSha256:
-                t.hashSha256 && t.hashSha256.length >= 32
-                  ? t.hashSha256
-                  : Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join(''),
-            };
-          }
-          return t;
-        });
-      }
-    }
-
-    if (hasUpdated) {
       try {
-        localStorage.setItem('elganador_my_tickets', JSON.stringify(localTickets));
+        if (refParam) localStorage.setItem('elganador_pending_wompi_ref', refParam);
       } catch {}
-    }
+
+      const qs = new URLSearchParams();
+      if (refParam) qs.set('reference', refParam);
+      if (wompiTxId) qs.set('id', wompiTxId);
+
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        if (cancelledVerify) return;
+        try {
+          const res = await fetch(`/api/payments/status?${qs.toString()}`, { cache: 'no-store' });
+          if (res.ok) {
+            const info = await res.json();
+            const serverStatus = String(info?.status || '').toUpperCase();
+            if (info?.verifiedByServer && serverStatus === 'APPROVED') {
+              const verifiedRef = String(info.participationId || info.reference || refParam || wompiTxId);
+              const verifiedHash = String(info.receiptHash || '');
+              const verifiedNumbers = Array.isArray(info.ticketNumbers)
+                ? info.ticketNumbers.map((n: unknown) => String(n))
+                : ['01'];
+              const verifiedPrice =
+                typeof info.totalAmount === 'number' && info.totalAmount > 0
+                  ? `$ ${Number(info.totalAmount).toLocaleString('es-CO')} COP`
+                  : typeof info.amountInCents === 'number' && info.amountInCents > 0
+                  ? `$ ${Math.round(info.amountInCents / 100).toLocaleString('es-CO')} COP`
+                  : '$ 35.000 COP';
+
+              setTicketsList((prev) => {
+                let matched = false;
+                const updated = prev.map((t) => {
+                  if (t.id === verifiedRef || (refParam && (t.id === refParam || t.id.includes(refParam)))) {
+                    matched = true;
+                    return {
+                      ...t,
+                      status: 'pagada' as const,
+                      hashSha256: verifiedHash || t.hashSha256,
+                    };
+                  }
+                  return t;
+                });
+                if (!matched) {
+                  updated.unshift({
+                    id: verifiedRef,
+                    raffleTitle: String(info.drawTitle || 'Sorteo Oficial El Ganador'),
+                    merchant: 'El Ganador Colombia (Verificado Wompi)',
+                    numbers: verifiedNumbers,
+                    drawDate: 'Próximo sorteo en vivo',
+                    status: 'pagada',
+                    hashSha256: verifiedHash,
+                    priceCop: verifiedPrice,
+                  });
+                }
+                try {
+                  localStorage.setItem('elganador_my_tickets', JSON.stringify(updated));
+                  localStorage.removeItem('elganador_pending_wompi_ref');
+                } catch {}
+                return updated;
+              });
+              return;
+            }
+            if (serverStatus === 'DECLINED' || serverStatus === 'ERROR' || serverStatus === 'VOIDED') {
+              try {
+                localStorage.removeItem('elganador_pending_wompi_ref');
+              } catch {}
+              return;
+            }
+          }
+        } catch {}
+        await new Promise((r) => setTimeout(r, 3000));
+      }
+    };
+
+    void verifyPendingPaymentWithServer();
 
     async function loadSupabaseTickets() {
       try {
@@ -127,6 +203,9 @@ export default function MisBoletasClientePage() {
     }
 
     loadSupabaseTickets();
+    return () => {
+      cancelledVerify = true;
+    };
   }, []);
 
   const handleCopyHash = (hash: string, id: string) => {
@@ -432,7 +511,75 @@ export default function MisBoletasClientePage() {
 
           {/* LISTADO DE BOLETAS ESTRUCTURADAS EN RECUADROS */}
           <section className="native-bottom-safe-space" style={{ padding: '8px 16px', maxWidth: '780px', margin: '0 auto' }}>
-            {visibleTickets.length === 0 ? (
+            {authChecked && !session.loggedIn && !isWompiReturn && ticketsList.length === 0 ? (
+              <div
+                style={{
+                  background: 'linear-gradient(145deg, #10141e 0%, #080a0f 100%)',
+                  border: '1px solid rgba(56, 189, 248, 0.4)',
+                  borderRadius: '18px',
+                  textAlign: 'center',
+                  padding: '36px 22px',
+                  boxShadow: '0 10px 30px rgba(0, 0, 0, 0.5)',
+                }}
+              >
+                <div style={{ fontSize: '2.8rem', marginBottom: '10px' }}>🔐</div>
+                <span style={{ margin: '0 0 8px', color: '#ffffff', fontSize: '18px', fontWeight: 900, display: 'block' }}>
+                  Inicia sesión para ver tus boletas
+                </span>
+                <p style={{ color: '#94a3b8', fontSize: '13px', margin: '0 0 20px', lineHeight: 1.5 }}>
+                  Tus números sellados con SHA-256 y comprobantes de Wompi quedan vinculados de forma segura a tu cuenta.
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxWidth: '300px', margin: '0 auto' }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      savePostLoginReturn('/mis-boletas');
+                      window.location.href = '/api/auth/google/start?role=customer';
+                    }}
+                    style={{
+                      background: '#ffffff',
+                      color: '#0f172a',
+                      fontWeight: 800,
+                      border: 'none',
+                      padding: '12px 18px',
+                      borderRadius: '12px',
+                      fontSize: '14px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Continuar con Google
+                  </button>
+                  <Link
+                    href="/ingreso?mode=login&role=customer&next=%2Fmis-boletas"
+                    onClick={() => savePostLoginReturn('/mis-boletas')}
+                    style={{
+                      display: 'inline-block',
+                      background: 'linear-gradient(135deg, #007AFF 0%, #0056b3 100%)',
+                      color: '#ffffff',
+                      fontWeight: 800,
+                      textDecoration: 'none',
+                      padding: '12px 18px',
+                      borderRadius: '12px',
+                      fontSize: '14px',
+                    }}
+                  >
+                    Iniciar sesión / Crear cuenta
+                  </Link>
+                  <Link
+                    href="/"
+                    style={{
+                      color: '#94a3b8',
+                      fontSize: '12.5px',
+                      fontWeight: 600,
+                      textDecoration: 'none',
+                      paddingTop: '4px',
+                    }}
+                  >
+                    Seguir explorando sorteos →
+                  </Link>
+                </div>
+              </div>
+            ) : visibleTickets.length === 0 ? (
               <div
                 style={{
                   background: 'linear-gradient(145deg, #10141e 0%, #080a0f 100%)',
@@ -518,24 +665,44 @@ export default function MisBoletasClientePage() {
                   </div>
 
                   <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                    {/* RECUADRO 1: TÍTULO DEL SORTEO Y COMERCIO */}
+                    {/* RECUADRO 1: ARTÍCULO EN JUEGO (FOTO + TÍTULO) Y COMERCIO */}
                     <div
                       style={{
                         background: 'rgba(255, 255, 255, 0.03)',
                         border: '1px solid rgba(255, 255, 255, 0.1)',
                         borderRadius: '14px',
                         padding: '12px 14px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '12px',
                       }}
                     >
-                      <span style={{ fontSize: '11px', color: '#fbbf24', textTransform: 'uppercase', fontWeight: 900, display: 'block', marginBottom: '4px', letterSpacing: '0.5px' }}>
-                        Sorteo Notariado Oficial
-                      </span>
+                      {tkt.prizeImage && (
+                        <img
+                          src={tkt.prizeImage}
+                          alt={tkt.raffleTitle}
+                          style={{
+                            width: '68px',
+                            height: '68px',
+                            borderRadius: '12px',
+                            objectFit: 'cover',
+                            border: '1.5px solid rgba(251, 191, 36, 0.45)',
+                            flexShrink: 0,
+                          }}
+                        />
+                      )}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <span style={{ fontSize: '11px', color: '#fbbf24', textTransform: 'uppercase', fontWeight: 900, display: 'block', marginBottom: '4px', letterSpacing: '0.5px' }}>
+                          🎁 Artículo en Juego {tkt.isDemo ? '· Simulación Demo' : '· Sorteo Oficial'}
+                        </span>
                       <span style={{ margin: '0 0 6px', fontSize: '17px', fontWeight: 900, color: '#ffffff', lineHeight: 1.3, display: 'block' }}>
                         {tkt.raffleTitle}
                       </span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', fontSize: '12px', color: '#d4d4d8' }}>
-                        <span>🏪 <span style={{ color: '#ffffff', fontWeight: 800 }}>{tkt.merchant}</span></span>
-                        <span>🗓️ {tkt.drawDate}</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', fontSize: '12px', color: '#d4d4d8' }}>
+                          <span>🏪 <span style={{ color: '#ffffff', fontWeight: 800 }}>{tkt.merchant}</span></span>
+                          <span>🗓️ {tkt.drawDate}</span>
+                          {tkt.buyerName && <span>👤 {tkt.buyerName}</span>}
+                        </div>
                       </div>
                     </div>
 

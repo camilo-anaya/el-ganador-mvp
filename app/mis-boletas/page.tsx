@@ -19,17 +19,21 @@ import {
 interface UserTicket {
   id: string;
   raffleTitle: string;
+  prizeImage?: string;
+  buyerName?: string;
+  sharePath?: string;
+  isDemo?: boolean;
   merchant: string;
   numbers: string[];
   drawDate: string;
-  status: 'pagada' | 'apartada' | 'pendiente_pago' | 'PAGADA' | 'APARTADA';
+  status: 'pagada' | 'apartada' | 'pendiente_pago' | 'PAGADA' | 'APARTADA' | 'demo_aprobada';
   hashSha256: string;
   priceCop: string;
 }
 
 const isTicketPaid = (status: string) => {
   const s = (status || '').toLowerCase();
-  return s === 'pagada' || s === 'paid';
+  return s === 'pagada' || s === 'paid' || s === 'demo_aprobada';
 };
 
 const MY_TICKETS: UserTicket[] = [];
@@ -507,7 +511,7 @@ export default function MisBoletasClientePage() {
 
           {/* LISTADO DE BOLETAS ESTRUCTURADAS EN RECUADROS */}
           <section className="native-bottom-safe-space" style={{ padding: '8px 16px', maxWidth: '780px', margin: '0 auto' }}>
-            {authChecked && !session.loggedIn && !isWompiReturn ? (
+            {authChecked && !session.loggedIn && !isWompiReturn && ticketsList.length === 0 ? (
               <div
                 style={{
                   background: 'linear-gradient(145deg, #10141e 0%, #080a0f 100%)',
@@ -661,24 +665,44 @@ export default function MisBoletasClientePage() {
                   </div>
 
                   <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                    {/* RECUADRO 1: TÍTULO DEL SORTEO Y COMERCIO */}
+                    {/* RECUADRO 1: ARTÍCULO EN JUEGO (FOTO + TÍTULO) Y COMERCIO */}
                     <div
                       style={{
                         background: 'rgba(255, 255, 255, 0.03)',
                         border: '1px solid rgba(255, 255, 255, 0.1)',
                         borderRadius: '14px',
                         padding: '12px 14px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '12px',
                       }}
                     >
-                      <span style={{ fontSize: '11px', color: '#fbbf24', textTransform: 'uppercase', fontWeight: 900, display: 'block', marginBottom: '4px', letterSpacing: '0.5px' }}>
-                        Sorteo Notariado Oficial
-                      </span>
+                      {tkt.prizeImage && (
+                        <img
+                          src={tkt.prizeImage}
+                          alt={tkt.raffleTitle}
+                          style={{
+                            width: '68px',
+                            height: '68px',
+                            borderRadius: '12px',
+                            objectFit: 'cover',
+                            border: '1.5px solid rgba(251, 191, 36, 0.45)',
+                            flexShrink: 0,
+                          }}
+                        />
+                      )}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <span style={{ fontSize: '11px', color: '#fbbf24', textTransform: 'uppercase', fontWeight: 900, display: 'block', marginBottom: '4px', letterSpacing: '0.5px' }}>
+                          🎁 Artículo en Juego {tkt.isDemo ? '· Simulación Demo' : '· Sorteo Oficial'}
+                        </span>
                       <span style={{ margin: '0 0 6px', fontSize: '17px', fontWeight: 900, color: '#ffffff', lineHeight: 1.3, display: 'block' }}>
                         {tkt.raffleTitle}
                       </span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', fontSize: '12px', color: '#d4d4d8' }}>
-                        <span>🏪 <span style={{ color: '#ffffff', fontWeight: 800 }}>{tkt.merchant}</span></span>
-                        <span>🗓️ {tkt.drawDate}</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', fontSize: '12px', color: '#d4d4d8' }}>
+                          <span>🏪 <span style={{ color: '#ffffff', fontWeight: 800 }}>{tkt.merchant}</span></span>
+                          <span>🗓️ {tkt.drawDate}</span>
+                          {tkt.buyerName && <span>👤 {tkt.buyerName}</span>}
+                        </div>
                       </div>
                     </div>
 
