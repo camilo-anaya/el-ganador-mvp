@@ -6086,54 +6086,75 @@ export default function LiveDrawDemoPage() {
                       {hasAmbiguityRisk(winnerTicket.ticketNumber) && <span className="ballUnderlineBar" />}
                     </div>
                     <span className="ticketWinnerWords" style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>{numberToSpanishWords(winnerTicket.ticketNumber)}</span>
+                    <div
+                      style={{
+                        marginTop: "8px",
+                        padding: "6px 10px",
+                        borderRadius: "8px",
+                        background: "#fef3c7",
+                        border: "1px solid #d97706",
+                        fontSize: "12px",
+                        fontWeight: 900,
+                        color: "#000000",
+                        WebkitTextFillColor: "#000000",
+                      }}
+                    >
+                      🏆 GANADOR: {winnerTicket.isDemoSimulation || ticketViewMode === "private" ? winnerTicket.buyerName : winnerTicket.buyerNameMasked} · {winnerTicket.buyerCity}
+                    </div>
                   </div>
                 </div>
 
-                {/* CAJA DE DATOS DEL COMPRADOR (PÚBLICA ENMASCARADA O PRIVADA COMPLETA) */}
+                {/* CAJA DE DATOS DEL GANADOR DEL TIQUETE */}
                 <div className={`ticketBuyerBox ${ticketViewMode === "private" ? "buyerBoxPrivate" : ""}`}>
                   <div className="ticketBuyerHeader">
                     <div className="ticketBuyerHeaderLeft">
-                      <strong style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>
-                        {ticketViewMode === "public" ? "1. DATOS DEL COMPRADOR" : "1. IDENTIFICACIÓN COMPLETA (SARLAFT)"}
+                      <strong className="whiteCardText" style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>
+                        {winnerTicket.isDemoSimulation
+                          ? "1. DATOS DEL GANADOR DEL TIQUETE"
+                          : ticketViewMode === "public"
+                          ? "1. DATOS DEL COMPRADOR"
+                          : "1. IDENTIFICACIÓN COMPLETA (SARLAFT)"}
                       </strong>
-                      <span className={ticketViewMode === "public" ? "ticketHabeasBadge" : "ticketPrivateBadge"}>
-                        {ticketViewMode === "public" ? "🔒 Ley 1581/12" : "✅ Titular Verificado"}
+                      <span className={winnerTicket.isDemoSimulation || ticketViewMode === "private" ? "ticketPrivateBadge" : "ticketHabeasBadge"}>
+                        {winnerTicket.isDemoSimulation || ticketViewMode === "private" ? "✅ Ganador Verificado" : "🔒 Ley 1581/12"}
                       </span>
                     </div>
                     <span className="ticketSaleIdTag" style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>{winnerTicket.saleId}</span>
                   </div>
                   <div className="ticketDataGrid">
                     <div className="ticketDataCell">
-                      <span style={{ color: "#334155", WebkitTextFillColor: "#334155" }}>Comprador</span>
-                      <strong style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>
-                        {ticketViewMode === "public" ? winnerTicket.buyerNameMasked : winnerTicket.buyerName}
+                      <span style={{ color: "#334155", WebkitTextFillColor: "#334155" }}>Ganador / Titular</span>
+                      <strong className="whiteCardText" style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>
+                        {winnerTicket.isDemoSimulation || ticketViewMode === "private" ? winnerTicket.buyerName : winnerTicket.buyerNameMasked}
                       </strong>
                     </div>
                     <div className="ticketDataCell">
                       <span style={{ color: "#334155", WebkitTextFillColor: "#334155" }}>Documento C.C.</span>
-                      <strong style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>
-                        {ticketViewMode === "public" ? winnerTicket.buyerDocumentMasked : winnerTicket.buyerDocument}
+                      <strong className="whiteCardText" style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>
+                        {winnerTicket.isDemoSimulation || ticketViewMode === "private" ? winnerTicket.buyerDocument : winnerTicket.buyerDocumentMasked}
                       </strong>
                     </div>
                     <div className="ticketDataCell">
                       <span style={{ color: "#334155", WebkitTextFillColor: "#334155" }}>Celular</span>
-                      <strong style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>
-                        {ticketViewMode === "public" ? winnerTicket.buyerPhoneMasked : winnerTicket.buyerPhone}
+                      <strong className="whiteCardText" style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>
+                        {winnerTicket.isDemoSimulation || ticketViewMode === "private" ? winnerTicket.buyerPhone : winnerTicket.buyerPhoneMasked}
                       </strong>
                     </div>
                     <div className="ticketDataCell">
                       <span style={{ color: "#334155", WebkitTextFillColor: "#334155" }}>Ciudad</span>
-                      <strong style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>{winnerTicket.buyerCity}</strong>
+                      <strong className="whiteCardText" style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>{winnerTicket.buyerCity}</strong>
                     </div>
                     <div className="ticketDataCell ticketDataFullCell">
                       <span style={{ color: "#334155", WebkitTextFillColor: "#334155" }}>Correo</span>
-                      <strong style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>
-                        {ticketViewMode === "public" ? winnerTicket.buyerEmailMasked : winnerTicket.buyerEmail}
+                      <strong className="whiteCardText" style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>
+                        {winnerTicket.isDemoSimulation || ticketViewMode === "private" ? winnerTicket.buyerEmail : winnerTicket.buyerEmailMasked}
                       </strong>
                     </div>
                   </div>
                   <div className="ticketPrivacyNotice" style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>
-                    {ticketViewMode === "public" ? (
+                    {winnerTicket.isDemoSimulation ? (
+                      <>✅ <b style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>Ganador Oficial Registrado:</b> Datos exactos registrados en la boleta ganadora #{winnerTicket.ticketNumber} de esta simulación en vivo.</>
+                    ) : ticketViewMode === "public" ? (
                       <>🔒 <b style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>Habeas Data (Ley 1581/12):</b> Datos enmascarados para seguridad del ganador en transmisión pública.</>
                     ) : (
                       <>⚠️ <b style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>Expediente Privado:</b> Válido exclusivamente para el titular presentando Cédula original ante el Operador.</>
@@ -6144,33 +6165,33 @@ export default function LiveDrawDemoPage() {
                 {/* CAJA DE DATOS DE LA TRANSACCIÓN Y COMERCIALIZACIÓN */}
                 <div className="ticketBuyerBox">
                   <div className="ticketBuyerHeader">
-                    <strong style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>2. DETALLES DE TRANSACCIÓN Y EMISIÓN</strong>
+                    <strong className="whiteCardText" style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>2. DETALLES DE TRANSACCIÓN Y EMISIÓN</strong>
                     <span className="ticketSaleIdTag" style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>REF: {winnerTicket.paymentRef}</span>
                   </div>
                   <div className="ticketDataGrid">
                     <div className="ticketDataCell">
                       <span style={{ color: "#334155", WebkitTextFillColor: "#334155" }}>Serie y Emisión</span>
-                      <strong style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>{winnerTicket.seriesRange}</strong>
+                      <strong className="whiteCardText" style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>{winnerTicket.seriesRange}</strong>
                     </div>
                     <div className="ticketDataCell">
                       <span style={{ color: "#334155", WebkitTextFillColor: "#334155" }}>Valor Boleta</span>
-                      <strong style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>{winnerTicket.ticketPrice}</strong>
+                      <strong className="whiteCardText" style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>{winnerTicket.ticketPrice}</strong>
                     </div>
                     <div className="ticketDataCell">
                       <span style={{ color: "#334155", WebkitTextFillColor: "#334155" }}>Fecha Venta</span>
-                      <strong style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>{winnerTicket.saleDate}</strong>
+                      <strong className="whiteCardText" style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>{winnerTicket.saleDate}</strong>
                     </div>
                     <div className="ticketDataCell">
                       <span style={{ color: "#334155", WebkitTextFillColor: "#334155" }}>Fecha Sorteo</span>
-                      <strong style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>{winnerTicket.drawDate}</strong>
+                      <strong className="whiteCardText" style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>{winnerTicket.drawDate}</strong>
                     </div>
                     <div className="ticketDataCell ticketDataFullCell">
                       <span style={{ color: "#334155", WebkitTextFillColor: "#334155" }}>Canal Oficial</span>
-                      <strong style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>{winnerTicket.terminalId}</strong>
+                      <strong className="whiteCardText" style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>{winnerTicket.terminalId}</strong>
                     </div>
                     <div className="ticketDataCell ticketDataFullCell">
                       <span style={{ color: "#334155", WebkitTextFillColor: "#334155" }}>Medio de Pago</span>
-                      <strong style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>{winnerTicket.paymentMethod}</strong>
+                      <strong className="whiteCardText" style={{ color: "#000000", WebkitTextFillColor: "#000000" }}>{winnerTicket.paymentMethod}</strong>
                     </div>
                   </div>
                 </div>

@@ -23400,7 +23400,26 @@ html.light .story-custom-colored-text,
 
 /* ==========================================================================
    BLINDAJE DE TINTA NEGRA EN TIQUETES OFICIALES (NUNCA TEXTO BLANCO SOBRE BLANCO)
+   Cubre tanto modo claro (html[data-theme='light'] .liveDemoPage strong) como modo oscuro
    ========================================================================== */
+#printableTicketSlip,
+#printableTicketSlip div,
+#printableTicketSlip p,
+#printableTicketSlip span,
+#printableTicketSlip strong,
+#printableTicketSlip b,
+#printableTicketSlip small,
+#printableTicketSlip code,
+#printableTicketSlip li,
+html[data-theme='light'] .liveDemoPage #printableTicketSlip,
+html[data-theme='light'] .liveDemoPage #printableTicketSlip *,
+html[data-theme='dark'] .liveDemoPage #printableTicketSlip,
+html[data-theme='dark'] .liveDemoPage #printableTicketSlip *,
+html[data-theme='light'] .liveDemoPage .eg-ticket-black-ink strong,
+html[data-theme='light'] .liveDemoPage .eg-ticket-black-ink span,
+html[data-theme='light'] .liveDemoPage .eg-ticket-black-ink p,
+html[data-theme='light'] .liveDemoPage .eg-ticket-black-ink b,
+html[data-theme='light'] .liveDemoPage .eg-ticket-black-ink div,
 .eg-ticket-black-ink,
 html[data-theme='dark'] .eg-ticket-black-ink,
 [data-theme='dark'] .eg-ticket-black-ink,
@@ -23426,23 +23445,65 @@ html[data-theme='dark'] .eg-ticket-black-ink li {
   -webkit-text-fill-color: #000000 !important;
 }
 
+#printableTicketSlip .ticketBrandPill,
 .eg-ticket-black-ink .ticketBrandPill,
+html[data-theme='light'] .liveDemoPage #printableTicketSlip .ticketBrandPill,
+html[data-theme='dark'] .liveDemoPage #printableTicketSlip .ticketBrandPill,
 html[data-theme='dark'] .eg-ticket-black-ink .ticketBrandPill {
   background: #000000 !important;
   color: #f0ce71 !important;
   -webkit-text-fill-color: #f0ce71 !important;
 }
 
+#printableTicketSlip .ticketPrizeBadge,
 .eg-ticket-black-ink .ticketPrizeBadge,
+html[data-theme='light'] .liveDemoPage #printableTicketSlip .ticketPrizeBadge,
+html[data-theme='dark'] .liveDemoPage #printableTicketSlip .ticketPrizeBadge,
 html[data-theme='dark'] .eg-ticket-black-ink .ticketPrizeBadge {
   background: #16a34a !important;
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
 }
 
+#printableTicketSlip .ticketPrivateNoticePill,
 .eg-ticket-black-ink .ticketPrivateNoticePill,
+html[data-theme='light'] .liveDemoPage #printableTicketSlip .ticketPrivateNoticePill,
+html[data-theme='dark'] .liveDemoPage #printableTicketSlip .ticketPrivateNoticePill,
 html[data-theme='dark'] .eg-ticket-black-ink .ticketPrivateNoticePill {
   background: #991b1b !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+#printableTicketSlip .ticketHabeasBadge,
+html[data-theme='light'] .liveDemoPage #printableTicketSlip .ticketHabeasBadge,
+html[data-theme='dark'] .liveDemoPage #printableTicketSlip .ticketHabeasBadge {
+  background: #dcfce7 !important;
+  color: #166534 !important;
+  -webkit-text-fill-color: #166534 !important;
+}
+
+#printableTicketSlip .ticketPrivateBadge,
+html[data-theme='light'] .liveDemoPage #printableTicketSlip .ticketPrivateBadge,
+html[data-theme='dark'] .liveDemoPage #printableTicketSlip .ticketPrivateBadge {
+  background: #fef08a !important;
+  color: #854d0e !important;
+  -webkit-text-fill-color: #854d0e !important;
+}
+
+#printableTicketSlip .ticketHealthBanner,
+html[data-theme='light'] .liveDemoPage #printableTicketSlip .ticketHealthBanner,
+html[data-theme='dark'] .liveDemoPage #printableTicketSlip .ticketHealthBanner {
+  color: #166534 !important;
+  -webkit-text-fill-color: #166534 !important;
+}
+
+#printableTicketSlip button,
+#printableTicketSlip button *,
+html[data-theme='light'] .liveDemoPage #printableTicketSlip button,
+html[data-theme='light'] .liveDemoPage #printableTicketSlip button *,
+html[data-theme='dark'] .liveDemoPage #printableTicketSlip button,
+html[data-theme='dark'] .liveDemoPage #printableTicketSlip button * {
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
 }
