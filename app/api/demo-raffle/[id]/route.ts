@@ -19,7 +19,7 @@ export async function GET(
       return NextResponse.json({ error: "Falta el ID de la rifa." }, { status: 400 });
     }
 
-    const loaded = await getDemoRaffleWithTickets(cleanId);
+    const loaded = await getDemoRaffleWithTickets(cleanId, { allowAutoDraw: true });
     if (!loaded) {
       return NextResponse.json({ error: "Rifa no encontrada." }, { status: 404 });
     }
@@ -40,6 +40,8 @@ export async function GET(
         ticketPrice: price,
         priceCop: `$ ${price.toLocaleString("es-CO")}`,
         totalTickets: total,
+        round: r.round || 1,
+        scheduledDrawAtMs: r.scheduledDrawAtMs ?? null,
         image: r.imageUrl || "/galeria-premios-el-ganador-realista.jpg",
         status: r.status,
         winnerNumber: r.winnerNumber,
@@ -53,6 +55,7 @@ export async function GET(
       },
       tickets: tickets.map((t) => ({
         id: t.id,
+        round: t.round || r.round || 1,
         number: Number(t.number),
         buyerName: t.buyerName,
         buyerPhone: t.buyerPhone,
@@ -100,6 +103,8 @@ export async function POST(
     return NextResponse.json(
       {
         ok: true,
+        serverTime: Date.now(),
+        round: result.round,
         message: "¡Boleta demo registrada y sellada con SHA-256!",
         tickets: result.tickets,
         totalAmount: result.totalAmount,
@@ -120,14 +125,22 @@ export async function PUT(
     const { id } = await context.params;
     const cleanId = (id || "").trim();
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const action = body.action === "reset" ? "reset" : "draw";
+    const action: "draw" | "reset" | "schedule" =
+      body.action === "reset"
+        ? "reset"
+        : body.action === "schedule"
+        ? "schedule"
+        : "draw";
     const startedAtEpochMs =
       typeof body.startedAtEpochMs === "number" ? body.startedAtEpochMs : Date.now();
+    const durationMinutes =
+      typeof body.durationMinutes === "number" ? body.durationMinutes : undefined;
 
     const result = await executeOrResetDemoDraw({
       raffleId: cleanId,
       action,
       startedAtEpochMs,
+      durationMinutes,
     });
 
     if (!result.ok) {
@@ -136,13 +149,18 @@ export async function PUT(
 
     return NextResponse.json({
       ...result,
+      serverTime: Date.now(),
       message:
         action === "reset"
-          ? "Rifa reabierta para volver a jugar en la balotera."
+          ? `Ronda #${result.round} lista con los tiquetes 1 al 100 completamente limpios.`
+          : action === "schedule"
+          ? result.scheduledDrawAtMs
+            ? "Temporizador sincronizado activado para todos los celulares."
+            : "Temporizador cancelado."
           : "¡Ganador seleccionado en vivo con aleatoriedad criptográfica!",
     });
   } catch (err) {
     console.error("PUT /api/demo-raffle/[id] error:", err);
-    return NextResponse.json({ error: "Error ejecutando el sorteo en vivo." }, { status: 500 });
+    return NextResponse.json({ error: "Error actualizando el sorteo en vivo." }, { status: 500 });
   }
 }

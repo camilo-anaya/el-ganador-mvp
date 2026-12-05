@@ -21,6 +21,8 @@ export async function GET() {
         ticketPrice: price,
         totalTickets: total,
         ballotGrid: total,
+        round: r.round || 1,
+        scheduledDrawAtMs: r.scheduledDrawAtMs ?? null,
         soldCount: sold,
         soldPercent: Math.min(100, Math.round((sold / total) * 100)),
         image: r.imageUrl || "/galeria-premios-el-ganador-realista.jpg",
@@ -35,10 +37,10 @@ export async function GET() {
       };
     });
 
-    return NextResponse.json({ ok: true, raffles });
+    return NextResponse.json({ ok: true, serverTime: Date.now(), raffles });
   } catch (err) {
     console.error("GET /api/demo-raffle error:", err);
-    return NextResponse.json({ ok: true, raffles: [] });
+    return NextResponse.json({ ok: true, serverTime: Date.now(), raffles: [] });
   }
 }
 
@@ -62,6 +64,7 @@ export async function POST(request: Request) {
       : "Colombia";
   const ticketPrice = Math.max(1000, Math.min(10_000_000, Math.round(Number(body.ticketPrice) || 10000)));
   const totalTickets = Math.max(10, Math.min(100, Math.round(Number(body.totalTickets) || 100)));
+  const timerMinutes = Math.max(0, Math.min(10, Math.round(Number(body.timerMinutes) || 0)));
   const rawImage = typeof body.imageUrl === "string" ? body.imageUrl.trim() : "";
 
   if (title.length < 3) {
@@ -81,11 +84,13 @@ export async function POST(request: Request) {
       ticketPrice,
       totalTickets,
       rawImage,
+      timerMinutes,
     });
 
     return NextResponse.json(
       {
         ok: true,
+        serverTime: Date.now(),
         sharePath: `/rifa/${raffle.id}`,
         raffle: {
           id: raffle.id,
@@ -97,6 +102,8 @@ export async function POST(request: Request) {
           priceCop: `$ ${raffle.ticketPrice.toLocaleString("es-CO")}`,
           totalTickets: raffle.totalTickets,
           ballotGrid: raffle.totalTickets,
+          round: raffle.round,
+          scheduledDrawAtMs: raffle.scheduledDrawAtMs,
           soldCount: 0,
           soldPercent: 0,
           image: raffle.imageUrl,

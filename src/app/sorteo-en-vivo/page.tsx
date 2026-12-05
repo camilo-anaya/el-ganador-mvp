@@ -544,6 +544,8 @@ export default function LiveDrawDemoPage() {
     totalTickets: number;
     image: string;
     status: string;
+    round?: number;
+    scheduledDrawAtMs?: number | null;
     winnerNumber: number | null;
     winnerName: string | null;
     winnerPhone: string | null;
@@ -551,6 +553,9 @@ export default function LiveDrawDemoPage() {
     drawnAt: string | null;
     startedAtEpochMs: number | null;
   } | null>(null);
+  const [demoServerOffsetMs, setDemoServerOffsetMs] = useState<number>(0);
+  const [demoNowMs, setDemoNowMs] = useState<number>(() => Date.now());
+  const autoTriggeredTimerKeyRef = useRef<string | null>(null);
   const [linkedDemoTickets, setLinkedDemoTickets] = useState<
     Array<{ id: string; number: number; buyerName: string; buyerPhone?: string; ticketHash: string }>
   >([]);
@@ -1282,6 +1287,9 @@ export default function LiveDrawDemoPage() {
         if (!res.ok) return;
         const data = await res.json();
         if (!active || !data?.raffle) return;
+        if (typeof data.serverTime === "number") {
+          setDemoServerOffsetMs(data.serverTime - Date.now());
+        }
         const r = data.raffle;
         const tks = Array.isArray(data.tickets) ? data.tickets : [];
         const total = Math.max(10, Math.min(100, Number(r.totalTickets) || 100));
@@ -1332,13 +1340,19 @@ export default function LiveDrawDemoPage() {
             if (phase === "ready") {
               const serverNow = Number(data.serverTime) || Date.now();
               const ageMs = r.startedAtEpochMs ? serverNow - Number(r.startedAtEpochMs) : 999999;
-              if (ageMs >= -2000 && ageMs < 24000) {
+              const isAutoplayParam =
+                typeof window !== "undefined" &&
+                new URLSearchParams(window.location.search).get("autoplay") === "1";
+
+              if ((ageMs >= -3000 && ageMs < 44000) || (isAutoplayParam && ageMs < 90000)) {
+                const syncOffsetSec = Math.max(0, Math.min(36, ageMs / 1000));
                 playDemo({
                   selected: winStr,
                   winnerName: winObj.name,
                   winnerPhone: winObj.phone,
                   actaHash: r.actaHash,
                   raffleTitle: r.title,
+                  syncOffsetSec,
                 });
               } else {
                 const lateTicket = generateWinnerTicket({
@@ -1392,6 +1406,66 @@ export default function LiveDrawDemoPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkedDemoRaffleId, phase]);
 
+  // Reloj sincronizado 250ms para disparar la Balotera 3D automáticamente al llegar a 00:00 en todos los celulares
+  useEffect(() => {
+    if (!linkedDemoRaffle?.scheduledDrawAtMs || linkedDemoRaffle.status !== "open") return;
+    const t = window.setInterval(() => {
+      setDemoNowMs(Date.now());
+    }, 250);
+    return () => window.clearInterval(t);
+  }, [linkedDemoRaffle?.scheduledDrawAtMs, linkedDemoRaffle?.status]);
+
+  const linkedDemoRemainingMs =
+    linkedDemoRaffle?.status === "open" && typeof linkedDemoRaffle?.scheduledDrawAtMs === "number"
+      ? Math.max(0, linkedDemoRaffle.scheduledDrawAtMs - (demoNowMs + demoServerOffsetMs))
+      : null;
+
+  useEffect(() => {
+    if (
+      linkedDemoRemainingMs !== null &&
+      linkedDemoRemainingMs <= 0 &&
+      linkedDemoRaffle?.status === "open" &&
+      linkedDemoTickets.length > 0 &&
+      phase === "ready"
+    ) {
+      const k = `${linkedDemoRaffle.id}-r${linkedDemoRaffle.round || 1}-${linkedDemoRaffle.scheduledDrawAtMs}`;
+      if (autoTriggeredTimerKeyRef.current !== k) {
+        autoTriggeredTimerKeyRef.current = k;
+        // Consultar al servidor (que ejecuta bloqueo atómico único para todos los celulares) y disparar la Balotera sincronizada
+        fetch(`/api/demo-raffle/${encodeURIComponent(linkedDemoRaffle.id)}`, { cache: "no-store" })
+          .then((res) => res.json())
+          .then((data) => {
+            const r = data?.raffle;
+            if (r?.status === "drawn" && r.winnerNumber != null && r.actaHash) {
+              const total = Math.max(10, Math.min(100, Number(r.totalTickets) || 100));
+              const padLen = Math.max(2, String(total).length);
+              const winStr = String(r.winnerNumber).padStart(padLen, "0");
+              lastSyncedDemoDrawHashRef.current = r.actaHash;
+              setLinkedDemoWinner({
+                number: winStr,
+                name: r.winnerName || "Ganador Verificado",
+                phone: r.winnerPhone || "",
+                actaHash: r.actaHash,
+                raffleTitle: r.title,
+              });
+              const serverNow = Number(data.serverTime) || Date.now();
+              const ageMs = r.startedAtEpochMs ? serverNow - Number(r.startedAtEpochMs) : 0;
+              playDemo({
+                selected: winStr,
+                winnerName: r.winnerName || "Ganador Verificado",
+                winnerPhone: r.winnerPhone || "",
+                actaHash: r.actaHash,
+                raffleTitle: r.title,
+                syncOffsetSec: Math.max(0, Math.min(36, ageMs / 1000)),
+              });
+            }
+          })
+          .catch(() => {});
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedDemoRemainingMs, linkedDemoRaffle?.status, linkedDemoRaffle?.id, linkedDemoRaffle?.round, linkedDemoRaffle?.scheduledDrawAtMs, linkedDemoTickets.length, phase]);
+
   const handleResetLinkedDemoRaffle = async () => {
     if (!linkedDemoRaffleId || resettingDemoRaffle) return;
     setResettingDemoRaffle(true);
@@ -1402,8 +1476,12 @@ export default function LiveDrawDemoPage() {
         body: JSON.stringify({ action: "reset" }),
       });
       lastSyncedDemoDrawHashRef.current = null;
+      autoTriggeredTimerKeyRef.current = null;
       setLinkedDemoWinner(null);
       resetDemo();
+      if (typeof window !== "undefined") {
+        window.location.href = `/rifa/${encodeURIComponent(linkedDemoRaffleId)}`;
+      }
     } catch {
     } finally {
       setResettingDemoRaffle(false);
@@ -2837,6 +2915,7 @@ export default function LiveDrawDemoPage() {
     winnerPhone?: string;
     actaHash?: string;
     raffleTitle?: string;
+    syncOffsetSec?: number;
   }) {
     setIsDemoModeActive(true);
     if (phase === "spinning") return;
@@ -2858,8 +2937,12 @@ export default function LiveDrawDemoPage() {
       return;
     }
 
-    // 1. DISPARO SÍNCRONO EN LA LÍNEA 1 DEL GESTO ONCLICK (Apple AVPlayer AVAudioSessionCategoryPlayback)
-    drawAudio.startFullSequence(currentMode);
+    // 1. DISPARO SÍNCRONO (o sincronizado al segundo exacto en múltiples celulares cuando llega por temporizador)
+    if (forcedServerWinner?.syncOffsetSec && forcedServerWinner.syncOffsetSec > 0.3) {
+      drawAudio.resumeSequenceAt(currentMode, forcedServerWinner.syncOffsetSec);
+    } else {
+      drawAudio.startFullSequence(currentMode);
+    }
 
     clearRevealTicketTimers();
     if (intervalRef.current) {
@@ -3306,11 +3389,27 @@ export default function LiveDrawDemoPage() {
                 <div>
                   <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
                     <span style={{ background: "#10b981", color: "#fff", fontSize: "10px", fontWeight: 900, padding: "2px 8px", borderRadius: "999px" }}>
-                      🔴 SIMULACIÓN EN VIVO CONECTADA
+                      🔴 SIMULACIÓN EN VIVO · RONDA #{linkedDemoRaffle.round || 1}
                     </span>
                     <span style={{ fontSize: "11px", fontWeight: 800, color: "#38bdf8" }}>
                       🎟️ {linkedDemoTickets.length} / {linkedDemoRaffle.totalTickets} boletas cogidas
                     </span>
+                    {linkedDemoRemainingMs !== null && phase === "ready" && (
+                      <span
+                        style={{
+                          background: linkedDemoRemainingMs <= 10000 ? "#ef4444" : "#f59e0b",
+                          color: linkedDemoRemainingMs <= 10000 ? "#ffffff" : "#0f172a",
+                          fontSize: "11.5px",
+                          fontWeight: 950,
+                          fontFamily: "monospace",
+                          padding: "2px 9px",
+                          borderRadius: "999px",
+                        }}
+                      >
+                        ⏱️ JUEGA EN {String(Math.floor(linkedDemoRemainingMs / 60000)).padStart(2, "0")}:
+                        {String(Math.floor((linkedDemoRemainingMs % 60000) / 1000)).padStart(2, "0")}
+                      </span>
+                    )}
                   </div>
                   <div style={{ fontSize: "15px", fontWeight: 900, marginTop: "3px" }}>
                     {linkedDemoRaffle.title}
@@ -3443,8 +3542,23 @@ export default function LiveDrawDemoPage() {
                       cursor: "pointer",
                     }}
                   >
-                    {resettingDemoRaffle ? "⏳ Reiniciando..." : "🔄 Jugar Nueva Ronda"}
+                    {resettingDemoRaffle ? "⏳ Limpiando cartón..." : "🔄 Reiniciar Rifa (Limpiar 1–100)"}
                   </button>
+                  <Link
+                    href="/subir-rifa"
+                    style={{
+                      padding: "10px 14px",
+                      borderRadius: "10px",
+                      border: "1px solid rgba(255,255,255,0.28)",
+                      background: "rgba(255,255,255,0.1)",
+                      color: "#ffffff",
+                      fontWeight: 800,
+                      fontSize: "12.5px",
+                      textDecoration: "none",
+                    }}
+                  >
+                    ➕ Nueva Rifa
+                  </Link>
                 </div>
               </div>
             ) : (

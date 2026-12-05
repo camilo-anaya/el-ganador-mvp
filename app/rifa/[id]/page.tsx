@@ -14,6 +14,9 @@ interface DemoRaffle {
   ticketPrice: number;
   priceCop: string;
   totalTickets: number;
+  round?: number;
+  scheduledDrawAtMs?: number | null;
+  startedAtEpochMs?: number | null;
   image: string;
   status: 'open' | 'drawn' | string;
   winnerNumber: number | null;
@@ -77,6 +80,16 @@ export default function LiveDemoRaffleRoomPage() {
     eligibleHash?: string | null;
   } | null>(null);
   const [drawingBusy, setDrawingBusy] = useState(false);
+
+  // ⏱️ TEMPORIZADOR SINCRONIZADO MULTI-CELULAR (MÁX. 10 MIN) Y REINICIO POR RONDA
+  const [serverOffsetMs, setServerOffsetMs] = useState<number>(0);
+  const [nowTickMs, setNowTickMs] = useState<number>(() => Date.now());
+  const [timerChoiceMins, setTimerChoiceMins] = useState<number>(5);
+  const [schedulingTimer, setSchedulingTimer] = useState<boolean>(false);
+  const [resettingRaffle, setResettingRaffle] = useState<boolean>(false);
+  const [autoLaunchingNotice, setAutoLaunchingNotice] = useState<boolean>(false);
+  const autoRedirectedKeyRef = useRef<string | null>(null);
+  const lastRoundSeenRef = useRef<number | null>(null);
 
   const hasAnimatedWinnerRef = useRef<string | null>(null);
   const spinIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -155,8 +168,39 @@ export default function LiveDemoRaffleRoomPage() {
       }
       const data = await res.json();
       if (res.ok && data?.raffle) {
+        if (typeof data.serverTime === 'number') {
+          setServerOffsetMs(data.serverTime - Date.now());
+        }
         const nextRaffle = data.raffle as DemoRaffle;
         const nextTickets = (Array.isArray(data.tickets) ? data.tickets : []) as DemoTicket[];
+        const nextRound = Number(nextRaffle.round) || 1;
+
+        // Si se reinició a una nueva ronda con cartón limpio, limpiar tiquete guardado de la ronda anterior
+        if (lastRoundSeenRef.current !== null && lastRoundSeenRef.current !== nextRound) {
+          setClaimSuccess(null);
+          setShowTicketModal(false);
+          setSelectedNumbers([]);
+          setRevealedWinner(null);
+          hasAnimatedWinnerRef.current = null;
+          autoRedirectedKeyRef.current = null;
+          try {
+            localStorage.removeItem(`elganador_demo_ticket_${raffleId}`);
+          } catch {}
+        }
+        lastRoundSeenRef.current = nextRound;
+
+        // Validar si el tiquete local guardado pertenece a esta ronda vigente
+        try {
+          const savedTktRaw = localStorage.getItem(`elganador_demo_ticket_${raffleId}`);
+          if (savedTktRaw) {
+            const savedTkt = JSON.parse(savedTktRaw);
+            if (savedTkt?.round && Number(savedTkt.round) !== nextRound) {
+              localStorage.removeItem(`elganador_demo_ticket_${raffleId}`);
+              setClaimSuccess(null);
+            }
+          }
+        } catch {}
+
         setRaffle(nextRaffle);
         setTickets(nextTickets);
         setNotFound(false);
@@ -165,21 +209,39 @@ export default function LiveDemoRaffleRoomPage() {
         const takenSet = new Set(nextTickets.map((t) => t.number));
         setSelectedNumbers((prev) => prev.filter((n) => !takenSet.has(n)));
 
-        // Si el sorteo ya fue jugado en otro celular, disparar animación de revelación sincronizada
+        // Si el sorteo acaba de dispararse en vivo (<35s), abrir la Balotera 3D automáticamente en TODOS los celulares al mismo tiempo
         if (
           nextRaffle.status === 'drawn' &&
           nextRaffle.winnerNumber !== null &&
-          nextRaffle.actaHash &&
-          hasAnimatedWinnerRef.current !== nextRaffle.actaHash
+          nextRaffle.actaHash
         ) {
-          hasAnimatedWinnerRef.current = nextRaffle.actaHash;
-          triggerSpinAnimation(
-            nextTickets,
-            nextRaffle.winnerNumber,
-            nextRaffle.winnerName || 'Ganador Verificado',
-            nextRaffle.actaHash,
-            nextRaffle.eligibleHash
-          );
+          const serverNow = typeof data.serverTime === 'number' ? data.serverTime : Date.now();
+          const startedAt = Number(nextRaffle.startedAtEpochMs) || 0;
+          const ageMs = startedAt > 0 ? serverNow - startedAt : 999999;
+
+          if (
+            startedAt > 0 &&
+            ageMs >= -3000 &&
+            ageMs < 35000 &&
+            autoRedirectedKeyRef.current !== nextRaffle.actaHash &&
+            typeof window !== 'undefined'
+          ) {
+            autoRedirectedKeyRef.current = nextRaffle.actaHash;
+            setAutoLaunchingNotice(true);
+            window.location.href = `/sorteo-en-vivo?demoRaffle=${encodeURIComponent(nextRaffle.id)}&autoplay=1`;
+            return;
+          }
+
+          if (hasAnimatedWinnerRef.current !== nextRaffle.actaHash) {
+            hasAnimatedWinnerRef.current = nextRaffle.actaHash;
+            triggerSpinAnimation(
+              nextTickets,
+              nextRaffle.winnerNumber,
+              nextRaffle.winnerName || 'Ganador Verificado',
+              nextRaffle.actaHash,
+              nextRaffle.eligibleHash
+            );
+          }
         } else if (nextRaffle.status === 'open') {
           hasAnimatedWinnerRef.current = null;
           setRevealedWinner(null);
@@ -194,12 +256,49 @@ export default function LiveDemoRaffleRoomPage() {
 
   useEffect(() => {
     loadRoom();
-    const interval = setInterval(loadRoom, 3000);
+    const interval = setInterval(loadRoom, 2500);
     return () => {
       clearInterval(interval);
       if (spinIntervalRef.current) clearInterval(spinIntervalRef.current);
     };
   }, [loadRoom]);
+
+  // Reloj sincronizado de 250ms para la cuenta regresiva exacta en todos los celulares
+  useEffect(() => {
+    if (!raffle?.scheduledDrawAtMs || raffle.status !== 'open') return;
+    const t = setInterval(() => {
+      setNowTickMs(Date.now());
+    }, 250);
+    return () => clearInterval(t);
+  }, [raffle?.scheduledDrawAtMs, raffle?.status]);
+
+  const syncedNowMs = nowTickMs + serverOffsetMs;
+  const remainingTimerMs =
+    raffle?.status === 'open' && typeof raffle?.scheduledDrawAtMs === 'number'
+      ? Math.max(0, raffle.scheduledDrawAtMs - syncedNowMs)
+      : null;
+
+  // Al cumplirse exactamente 00:00, disparar verificación inmediata y abrir la Balotera 3D simultáneamente en todos los celulares
+  useEffect(() => {
+    if (
+      remainingTimerMs !== null &&
+      remainingTimerMs <= 0 &&
+      raffle?.status === 'open' &&
+      tickets.length > 0
+    ) {
+      const key = `timer-${raffle.id}-r${raffle.round || 1}-${raffle.scheduledDrawAtMs}`;
+      if (autoRedirectedKeyRef.current !== key) {
+        autoRedirectedKeyRef.current = key;
+        setAutoLaunchingNotice(true);
+        void (async () => {
+          await loadRoom();
+          if (typeof window !== 'undefined') {
+            window.location.href = `/sorteo-en-vivo?demoRaffle=${encodeURIComponent(raffle.id)}&autoplay=1`;
+          }
+        })();
+      }
+    }
+  }, [remainingTimerMs, raffle?.status, raffle?.id, raffle?.round, raffle?.scheduledDrawAtMs, tickets.length, loadRoom]);
 
   const takenMap = new Map<number, DemoTicket>();
   for (const t of tickets) {
@@ -278,6 +377,7 @@ export default function LiveDemoRaffleRoomPage() {
       const prevNums = claimSuccess?.buyerName === buyerName.trim() ? claimSuccess.numbers : [];
       const mergedNums = Array.from(new Set([...prevNums, ...claimedNums])).sort((a, b) => a - b);
       const nextTicketSummary = {
+        round: Number(data.round || raffle.round || 1),
         numbers: mergedNums,
         hash: firstHash,
         buyerName: buyerName.trim(),
@@ -355,19 +455,63 @@ export default function LiveDemoRaffleRoomPage() {
     }
   };
 
-  const handleResetDemo = async () => {
-    if (!raffle) return;
-    if (!window.confirm('¿Reabrir esta rifa para volver a jugarla en vivo con las boletas actuales?')) return;
+  const handleScheduleTimer = async (mins: number) => {
+    if (!raffle || schedulingTimer) return;
+    setSchedulingTimer(true);
+    setFeedbackErr('');
+    try {
+      const res = await fetch(`/api/demo-raffle/${encodeURIComponent(raffleId)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'schedule', durationMinutes: mins }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setFeedbackErr(data.error || 'No pudimos programar el temporizador.');
+      } else {
+        autoRedirectedKeyRef.current = null;
+        setAutoLaunchingNotice(false);
+        await loadRoom();
+      }
+    } catch {
+      setFeedbackErr('Error de conexión programando el temporizador.');
+    } finally {
+      setSchedulingTimer(false);
+    }
+  };
+
+  const handleResetDemo = async (withTimerMins = 0) => {
+    if (!raffle || resettingRaffle) return;
+    if (
+      !window.confirm(
+        '¿Reiniciar esta rifa con TODOS sus tiquetes del 1 al ' +
+          totalTickets +
+          ' completamente limpios para hacer una nueva prueba?'
+      )
+    )
+      return;
+    setResettingRaffle(true);
     try {
       await fetch(`/api/demo-raffle/${encodeURIComponent(raffleId)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'reset' }),
+        body: JSON.stringify({ action: 'reset', durationMinutes: withTimerMins }),
       });
       hasAnimatedWinnerRef.current = null;
+      autoRedirectedKeyRef.current = null;
+      setAutoLaunchingNotice(false);
       setRevealedWinner(null);
+      setClaimSuccess(null);
+      setSelectedNumbers([]);
+      setShowTicketModal(false);
+      try {
+        localStorage.removeItem(`elganador_demo_ticket_${raffleId}`);
+      } catch {}
       await loadRoom();
-    } catch {}
+    } catch {
+    } finally {
+      setResettingRaffle(false);
+    }
   };
 
   const handleCopyLink = async () => {
@@ -851,6 +995,162 @@ export default function LiveDemoRaffleRoomPage() {
           </section>
         )}
 
+        {/* 1C. TEMPORIZADOR SINCRONIZADO MULTI-CELULAR (5 A 10 MIN MÁXIMO) */}
+        {raffle.status === 'open' && (
+          <section
+            style={{
+              background:
+                remainingTimerMs !== null && remainingTimerMs <= 10000
+                  ? 'linear-gradient(135deg, #b91c1c 0%, #ea580c 100%)'
+                  : remainingTimerMs !== null
+                  ? 'linear-gradient(135deg, #0f172a 0%, #1d4ed8 100%)'
+                  : cardBg,
+              color: remainingTimerMs !== null ? '#ffffff' : textMain,
+              borderRadius: '20px',
+              border:
+                remainingTimerMs !== null
+                  ? '2px solid #f59e0b'
+                  : `1px solid ${border}`,
+              padding: '16px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+              boxShadow:
+                remainingTimerMs !== null
+                  ? '0 12px 30px rgba(245, 158, 11, 0.28)'
+                  : 'none',
+            }}
+          >
+            {autoLaunchingNotice ? (
+              <div style={{ textAlign: 'center', padding: '10px 4px' }}>
+                <div style={{ fontSize: '18px', fontWeight: 950, color: '#fde047' }}>
+                  🎱 ¡TIEMPO CUMPLIDO! ABRIENDO BALOTERA 3D EN VIVO...
+                </div>
+                <div style={{ fontSize: '12.5px', opacity: 0.9, marginTop: '4px' }}>
+                  Iniciando el sorteo sincronizado en todos los celulares al mismo tiempo...
+                </div>
+              </div>
+            ) : remainingTimerMs !== null ? (
+              <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'center' }}>
+                <div style={{ fontSize: '11.5px', fontWeight: 900, letterSpacing: '0.08em', color: '#fde047', textTransform: 'uppercase' }}>
+                  {remainingTimerMs <= 10000
+                    ? '🚨 ¡ATENCIÓN! LA BALOTERA 3D SE ABRE EN TODOS LOS CELULARES EN:'
+                    : `⏱️ TEMPORIZADOR EN VIVO · RONDA #${raffle.round || 1}`}
+                </div>
+                <div
+                  style={{
+                    fontSize: '46px',
+                    fontWeight: 950,
+                    fontFamily: 'monospace',
+                    letterSpacing: '0.06em',
+                    lineHeight: 1,
+                    color: '#ffffff',
+                    textShadow: '0 4px 18px rgba(0,0,0,0.45)',
+                  }}
+                >
+                  {String(Math.floor(remainingTimerMs / 60000)).padStart(2, '0')}:
+                  {String(Math.floor((remainingTimerMs % 60000) / 1000)).padStart(2, '0')}
+                </div>
+                <div style={{ fontSize: '12px', color: '#e2e8f0', maxWidth: '460px', lineHeight: 1.4 }}>
+                  {tickets.length === 0 && remainingTimerMs <= 0
+                    ? 'El tiempo terminó sin boletas tomadas. Coge al menos 1 boleta y activa otro temporizador.'
+                    : 'Al llegar a 00:00 se abrirá y jugará automáticamente nuestra Balotera 3D al mismo tiempo en todos los celulares.'}
+                </div>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center', marginTop: '2px' }}>
+                  <button
+                    type="button"
+                    disabled={schedulingTimer}
+                    onClick={() => handleScheduleTimer(0)}
+                    style={{
+                      padding: '7px 12px',
+                      borderRadius: '9px',
+                      border: '1px solid rgba(255,255,255,0.35)',
+                      background: 'rgba(0,0,0,0.28)',
+                      color: '#ffffff',
+                      fontWeight: 800,
+                      fontSize: '11.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ⏹️ Cancelar Temporizador
+                  </button>
+                  <button
+                    type="button"
+                    disabled={schedulingTimer}
+                    onClick={() => handleScheduleTimer(1)}
+                    style={{
+                      padding: '7px 12px',
+                      borderRadius: '9px',
+                      border: '1px solid rgba(253,224,71,0.55)',
+                      background: 'rgba(245,158,11,0.25)',
+                      color: '#fde047',
+                      fontWeight: 800,
+                      fontSize: '11.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ⚡ Cambiar a 1 min
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+                  <div style={{ fontSize: '13.5px', fontWeight: 900 }}>
+                    ⏱️ Temporizador Sincronizado (Máx. 10 min)
+                  </div>
+                  <span style={{ fontSize: '11px', fontWeight: 800, color: '#007AFF' }}>
+                    Ronda #{raffle.round || 1}
+                  </span>
+                </div>
+                <p style={{ margin: 0, fontSize: '11.5px', color: textSub, lineHeight: 1.4 }}>
+                  Programa el tiempo para que todos cojan su boleta; al llegar a <strong>00:00</strong> se abrirá y jugará la Balotera 3D automáticamente en todos los celulares al mismo tiempo.
+                </p>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  {[1, 3, 5, 7, 10].map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setTimerChoiceMins(m)}
+                      style={{
+                        padding: '7px 12px',
+                        borderRadius: '999px',
+                        border: timerChoiceMins === m ? '1.5px solid #f59e0b' : `1px solid ${border}`,
+                        background: timerChoiceMins === m ? '#f59e0b' : 'transparent',
+                        color: timerChoiceMins === m ? '#0f172a' : textSub,
+                        fontWeight: 900,
+                        fontSize: '12px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {m} min
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    disabled={schedulingTimer}
+                    onClick={() => handleScheduleTimer(timerChoiceMins)}
+                    style={{
+                      flex: 1,
+                      minWidth: '155px',
+                      padding: '8px 14px',
+                      borderRadius: '10px',
+                      border: 'none',
+                      background: 'linear-gradient(135deg, #f59e0b 0%, #ef4444 100%)',
+                      color: '#ffffff',
+                      fontWeight: 900,
+                      fontSize: '12px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {schedulingTimer ? '⏳ Activando...' : `▶️ Iniciar ${timerChoiceMins} min en Todos`}
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
         {/* 2. ESCENARIO EN VIVO: BALOTERA ANIMADA Y GANADOR OFICIAL */}
         <section
           style={{
@@ -945,22 +1245,59 @@ export default function LiveDemoRaffleRoomPage() {
                   </div>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={handleResetDemo}
-                style={{
-                  padding: '9px 16px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(255,255,255,0.3)',
-                  background: 'rgba(255,255,255,0.12)',
-                  color: '#ffffff',
-                  fontWeight: 800,
-                  fontSize: '12px',
-                  cursor: 'pointer',
-                }}
-              >
-                🔄 Reabrir Demo para Otra Prueba
-              </button>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                <button
+                  type="button"
+                  disabled={resettingRaffle}
+                  onClick={() => handleResetDemo(0)}
+                  style={{
+                    padding: '11px 16px',
+                    borderRadius: '11px',
+                    border: 'none',
+                    background: 'linear-gradient(135deg, #10b981 0%, #007AFF 100%)',
+                    color: '#ffffff',
+                    fontWeight: 900,
+                    fontSize: '12.5px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {resettingRaffle
+                    ? '⏳ Limpiando cartón...'
+                    : `🔄 Reiniciar Rifa (Limpiar 1–${totalTickets})`}
+                </button>
+                <button
+                  type="button"
+                  disabled={resettingRaffle}
+                  onClick={() => handleResetDemo(5)}
+                  style={{
+                    padding: '11px 14px',
+                    borderRadius: '11px',
+                    border: '1px solid rgba(253,224,71,0.55)',
+                    background: 'rgba(245,158,11,0.22)',
+                    color: '#fde047',
+                    fontWeight: 900,
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  ⏱️ Reiniciar + 5 min
+                </button>
+                <Link
+                  href="/subir-rifa"
+                  style={{
+                    padding: '11px 14px',
+                    borderRadius: '11px',
+                    border: '1px solid rgba(255,255,255,0.3)',
+                    background: 'rgba(255,255,255,0.12)',
+                    color: '#ffffff',
+                    fontWeight: 800,
+                    fontSize: '12px',
+                    textDecoration: 'none',
+                  }}
+                >
+                  ➕ Crear Nueva Rifa
+                </Link>
+              </div>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'center' }}>

@@ -61,6 +61,7 @@ export default function SubirRifaDemoPage() {
   const [city, setCity] = useState('Colombia');
   const [ticketPrice, setTicketPrice] = useState<number>(10000);
   const [totalTickets, setTotalTickets] = useState<number>(100);
+  const [timerMinutes, setTimerMinutes] = useState<number>(5);
   const [photoUrl, setPhotoUrl] = useState<string>('');
   const [photoLoading, setPhotoLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -103,6 +104,7 @@ export default function SubirRifaDemoPage() {
           city: city.trim() || 'Colombia',
           ticketPrice,
           totalTickets,
+          timerMinutes,
           imageUrl: photoUrl || '/galeria-premios-el-ganador-realista.jpg',
         }),
       });
@@ -483,6 +485,48 @@ export default function SubirRifaDemoPage() {
                 boxSizing: 'border-box',
               }}
             />
+          </div>
+
+          {/* 5. TEMPORIZADOR SINCRONIZADO PARA SORTEO AUTOMÁTICO (MÁX. 10 MIN) */}
+          <div>
+            <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 900, marginBottom: '6px', color: textMain }}>
+              5. Temporizador de Juego Automático (Máx. 10 min)
+            </label>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '6px' }}>
+              {[
+                { mins: 0, label: 'Manual' },
+                { mins: 2, label: '2 min' },
+                { mins: 5, label: '⏱️ 5 min' },
+                { mins: 7, label: '7 min' },
+                { mins: 10, label: '10 min (Máx)' },
+              ].map((opt) => {
+                const active = timerMinutes === opt.mins;
+                return (
+                  <button
+                    key={opt.mins}
+                    type="button"
+                    onClick={() => setTimerMinutes(opt.mins)}
+                    style={{
+                      padding: '7px 12px',
+                      borderRadius: '999px',
+                      border: active ? '1.5px solid #f59e0b' : `1px solid ${border}`,
+                      background: active ? 'linear-gradient(135deg, #f59e0b 0%, #ef4444 100%)' : 'transparent',
+                      color: active ? '#ffffff' : textSub,
+                      fontWeight: 800,
+                      fontSize: '12px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            <small style={{ fontSize: '11px', color: textSub, lineHeight: 1.4, display: 'block' }}>
+              {timerMinutes > 0
+                ? `Al cumplirse ${timerMinutes} min, la Balotera 3D se abrirá y jugará automáticamente al mismo tiempo en todos los celulares conectados.`
+                : 'Sin cuenta regresiva automática: tú inicias el temporizador o la Balotera cuando quieras.'}
+            </small>
           </div>
 
           <div>
