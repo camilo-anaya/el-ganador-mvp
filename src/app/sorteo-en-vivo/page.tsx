@@ -3467,21 +3467,40 @@ export default function LiveDrawDemoPage() {
                 >
                   {copiedDemoShareLink ? "✓ Link Copiado" : "📋 Copiar Link Boletas"}
                 </button>
-                <Link
-                  href={`/rifa/${linkedDemoRaffle.id}`}
-                  style={{
-                    padding: "8px 12px",
-                    borderRadius: "10px",
-                    border: "1px solid rgba(255,255,255,0.25)",
-                    background: "rgba(15,23,42,0.55)",
-                    color: "#ffffff",
-                    fontWeight: 800,
-                    fontSize: "12px",
-                    textDecoration: "none",
-                  }}
-                >
-                  🎟️ Ver Cartón 1–{linkedDemoRaffle.totalTickets}
-                </Link>
+                  <Link
+                    href={`/rifa/${linkedDemoRaffle.id}`}
+                    style={{
+                      padding: "8px 12px",
+                      borderRadius: "10px",
+                      border: "1px solid rgba(255,255,255,0.25)",
+                      background: "rgba(15,23,42,0.55)",
+                      color: "#ffffff",
+                      fontWeight: 800,
+                      fontSize: "12px",
+                      textDecoration: "none",
+                    }}
+                  >
+                    🎟️ Ver Cartón 1–{linkedDemoRaffle.totalTickets}
+                  </Link>
+                  {phase === "ready" && linkedDemoTickets.length > 0 && (
+                    <button
+                      type="button"
+                      disabled={resettingDemoRaffle}
+                      onClick={handleResetLinkedDemoRaffle}
+                      style={{
+                        padding: "8px 12px",
+                        borderRadius: "10px",
+                        border: "1px solid rgba(245,158,11,0.55)",
+                        background: "rgba(245,158,11,0.18)",
+                        color: "#fde047",
+                        fontWeight: 800,
+                        fontSize: "12px",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {resettingDemoRaffle ? "⏳ Limpiando..." : "🔄 Reiniciar Boletas"}
+                    </button>
+                  )}
               </div>
             </div>
 

@@ -87,6 +87,7 @@ export default function LiveDemoRaffleRoomPage() {
   const [timerChoiceMins, setTimerChoiceMins] = useState<number>(5);
   const [schedulingTimer, setSchedulingTimer] = useState<boolean>(false);
   const [resettingRaffle, setResettingRaffle] = useState<boolean>(false);
+  const [resetToast, setResetToast] = useState<string>('');
   const [autoLaunchingNotice, setAutoLaunchingNotice] = useState<boolean>(false);
   const autoRedirectedKeyRef = useRef<string | null>(null);
   const lastRoundSeenRef = useRef<number | null>(null);
@@ -482,21 +483,15 @@ export default function LiveDemoRaffleRoomPage() {
 
   const handleResetDemo = async (withTimerMins = 0) => {
     if (!raffle || resettingRaffle) return;
-    if (
-      !window.confirm(
-        '¿Reiniciar esta rifa con TODOS sus tiquetes del 1 al ' +
-          totalTickets +
-          ' completamente limpios para hacer una nueva prueba?'
-      )
-    )
-      return;
     setResettingRaffle(true);
+    setFeedbackErr('');
     try {
-      await fetch(`/api/demo-raffle/${encodeURIComponent(raffleId)}`, {
+      const res = await fetch(`/api/demo-raffle/${encodeURIComponent(raffleId)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'reset', durationMinutes: withTimerMins }),
       });
+      const data = await res.json().catch(() => ({}));
       hasAnimatedWinnerRef.current = null;
       autoRedirectedKeyRef.current = null;
       setAutoLaunchingNotice(false);
@@ -508,7 +503,13 @@ export default function LiveDemoRaffleRoomPage() {
         localStorage.removeItem(`elganador_demo_ticket_${raffleId}`);
       } catch {}
       await loadRoom();
+      setResetToast(
+        data?.message ||
+          `✅ ¡Boletas reiniciadas! Los ${totalTickets} números quedaron libres para volver a probar.`
+      );
+      setTimeout(() => setResetToast(''), 4500);
     } catch {
+      setFeedbackErr('Error de conexión al reiniciar las boletas.');
     } finally {
       setResettingRaffle(false);
     }
@@ -1382,26 +1383,73 @@ export default function LiveDemoRaffleRoomPage() {
               <div>
                 <div style={{ fontSize: '14.5px', fontWeight: 900 }}>🎟️ Escoge tu Boleta (1 al {totalTickets})</div>
                 <small style={{ fontSize: '11.5px', color: textSub }}>
-                  Toca uno o varios números disponibles (se actualiza en vivo cada 3 seg)
+                  Toca uno o varios números disponibles (se actualiza en vivo cada 2.5 seg)
                 </small>
               </div>
-              <button
-                type="button"
-                onClick={pickRandomNumber}
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={pickRandomNumber}
+                  style={{
+                    padding: '7px 12px',
+                    borderRadius: '10px',
+                    border: '1.5px solid #007AFF',
+                    background: isDark ? 'rgba(0,122,255,0.14)' : '#eff6ff',
+                    color: isDark ? '#38bdf8' : '#0369a1',
+                    fontWeight: 800,
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  🎲 Número al Azar
+                </button>
+                <button
+                  type="button"
+                  disabled={resettingRaffle || tickets.length === 0}
+                  onClick={() => handleResetDemo(0)}
+                  title="Limpia todas las boletas vendidas en esta rifa para volver a probar desde cero"
+                  style={{
+                    padding: '7px 12px',
+                    borderRadius: '10px',
+                    border: tickets.length === 0 ? `1px solid ${border}` : '1.5px solid #f59e0b',
+                    background:
+                      tickets.length === 0
+                        ? 'transparent'
+                        : isDark
+                        ? 'rgba(245,158,11,0.16)'
+                        : '#fffbeb',
+                    color:
+                      tickets.length === 0
+                        ? textSub
+                        : isDark
+                        ? '#fcd34d'
+                        : '#b45309',
+                    fontWeight: 800,
+                    fontSize: '12px',
+                    cursor: tickets.length === 0 || resettingRaffle ? 'not-allowed' : 'pointer',
+                    opacity: tickets.length === 0 ? 0.6 : 1,
+                  }}
+                >
+                  {resettingRaffle ? '⏳ Limpiando...' : '🔄 Reiniciar Boletas'}
+                </button>
+              </div>
+            </div>
+
+            {resetToast && (
+              <div
                 style={{
-                  padding: '7px 12px',
+                  padding: '9px 12px',
                   borderRadius: '10px',
-                  border: '1.5px solid #007AFF',
-                  background: isDark ? 'rgba(0,122,255,0.14)' : '#eff6ff',
-                  color: isDark ? '#38bdf8' : '#0369a1',
-                  fontWeight: 800,
+                  background: isDark ? 'rgba(16,185,129,0.2)' : '#ecfdf5',
+                  border: '1.5px solid #10b981',
+                  color: isDark ? '#6ee7b7' : '#065f46',
                   fontSize: '12px',
-                  cursor: 'pointer',
+                  fontWeight: 800,
                 }}
               >
-                🎲 Número al Azar
-              </button>
-            </div>
+                {resetToast}
+              </div>
+            )}
 
             {/* Cuadrícula de números 01..100 */}
             <div
@@ -1575,8 +1623,29 @@ export default function LiveDemoRaffleRoomPage() {
             padding: '16px',
           }}
         >
-          <div style={{ fontSize: '14px', fontWeight: 900, marginBottom: '10px' }}>
-            👥 Participantes Registrados en Vivo ({tickets.length})
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
+            <div style={{ fontSize: '14px', fontWeight: 900 }}>
+              👥 Participantes Registrados en Vivo ({tickets.length})
+            </div>
+            {tickets.length > 0 && (
+              <button
+                type="button"
+                disabled={resettingRaffle}
+                onClick={() => handleResetDemo(0)}
+                style={{
+                  padding: '6px 11px',
+                  borderRadius: '9px',
+                  border: '1px solid rgba(245,158,11,0.55)',
+                  background: isDark ? 'rgba(245,158,11,0.14)' : '#fffbeb',
+                  color: isDark ? '#fcd34d' : '#b45309',
+                  fontWeight: 800,
+                  fontSize: '11.5px',
+                  cursor: 'pointer',
+                }}
+              >
+                {resettingRaffle ? '⏳ Reiniciando...' : '🗑️ Limpiar y Reiniciar Boletas'}
+              </button>
+            )}
           </div>
           {tickets.length === 0 ? (
             <div style={{ fontSize: '12.5px', color: textSub }}>
