@@ -411,11 +411,8 @@ export async function createDemoRaffle(input: {
   const now = new Date(nowMs).toISOString();
   const cfg = getSupabaseStorageConfig();
 
-  const clampedMinutes =
-    typeof input.timerMinutes === "number" && input.timerMinutes > 0
-      ? Math.max(1, Math.min(MAX_TIMER_MINUTES, Math.round(input.timerMinutes)))
-      : 0;
-  const scheduledDrawAtMs = clampedMinutes > 0 ? nowMs + clampedMinutes * 60_000 : null;
+  // Nunca iniciar cuenta regresiva al crear una rifa nueva (0 boletas tomadas aún)
+  const scheduledDrawAtMs: number | null = null;
 
   const imageUrl = await uploadImageDataUrlIfNeeded(cfg, id, input.rawImage);
 
@@ -855,6 +852,13 @@ export async function executeOrResetDemoDraw(input: {
     }
     const rawMins = Number(input.durationMinutes) || 0;
     const clampedMins = rawMins <= 0 ? 0 : Math.max(1, Math.min(MAX_TIMER_MINUTES, Math.round(rawMins)));
+    if (clampedMins > 0 && tickets.length === 0) {
+      return {
+        ok: false,
+        status: 400,
+        error: "Primero deben tomarse boletas antes de activar el temporizador.",
+      };
+    }
     const nextScheduledAt = clampedMins > 0 ? nowMs + clampedMins * 60_000 : null;
 
     if (cfg) {
@@ -883,9 +887,8 @@ export async function executeOrResetDemoDraw(input: {
   // 2. REINICIO COMPLETO CON TODOS LOS TIQUETES LIMPIOS (NUEVA RONDA 1..100)
   if (input.action === "reset") {
     const nextRound = (Number(raffle.round) || 1) + 1;
-    const rawMins = Number(input.durationMinutes) || 0;
-    const clampedMins = rawMins <= 0 ? 0 : Math.max(1, Math.min(MAX_TIMER_MINUTES, Math.round(rawMins)));
-    const nextScheduledAt = clampedMins > 0 ? nowMs + clampedMins * 60_000 : null;
+    // Al reiniciar la ronda el cartón queda en 0 boletas: nunca iniciar temporizador hasta que tomen boletas
+    const nextScheduledAt: number | null = null;
 
     if (cfg) {
       const resetEvent: StoredStateEvent = {

@@ -788,7 +788,7 @@ export default function CompactWhiteMarketplacePage() {
           const price = Number(r.ticketPrice ?? r.ticket_price) || 10000;
           const winnerNum = r.winnerNumber ?? r.winner_number ?? r.winner_ticket;
           const schedMs = typeof r.scheduledDrawAtMs === 'number' ? r.scheduledDrawAtMs : null;
-          const remSec = schedMs && r.status === 'open' ? Math.max(0, Math.ceil((schedMs - serverNow) / 1000)) : null;
+          const remSec = schedMs && r.status === 'open' && sold > 0 ? Math.max(0, Math.ceil((schedMs - serverNow) / 1000)) : null;
           const remLabel =
             remSec !== null && remSec > 0
               ? `⏱️ Juega en ${Math.floor(remSec / 60)}:${String(remSec % 60).padStart(2, '0')}`

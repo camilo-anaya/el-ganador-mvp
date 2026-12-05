@@ -391,7 +391,7 @@ export default function LiveDemoRaffleRoomPage() {
 
   const syncedNowMs = nowTickMs + serverOffsetMs;
   const remainingTimerMs =
-    raffle?.status === 'open' && typeof raffle?.scheduledDrawAtMs === 'number'
+    raffle?.status === 'open' && tickets.length > 0 && typeof raffle?.scheduledDrawAtMs === 'number'
       ? Math.max(0, raffle.scheduledDrawAtMs - syncedNowMs)
       : null;
 
@@ -1154,6 +1154,20 @@ export default function LiveDemoRaffleRoomPage() {
                 <div style={{ fontSize: '12.5px', opacity: 0.9, marginTop: '4px' }}>
                   Iniciando el sorteo sincronizado en todos los celulares al mismo tiempo...
                 </div>
+              </div>
+            ) : tickets.length === 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+                  <div style={{ fontSize: '13.5px', fontWeight: 900 }}>
+                    ⏳ Temporizador en Espera (Sin boletas aún)
+                  </div>
+                  <span style={{ fontSize: '11px', fontWeight: 800, color: '#007AFF' }}>
+                    Ronda #{raffle.round || 1}
+                  </span>
+                </div>
+                <p style={{ margin: 0, fontSize: '11.5px', color: textSub, lineHeight: 1.45 }}>
+                  El temporizador sincronizado (1 a 10 min) se habilitará automáticamente en cuanto se tome la primera boleta del cartón. Comparte el link para que los participantes escojan su número.
+                </p>
               </div>
             ) : remainingTimerMs !== null ? (
               <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'center' }}>
