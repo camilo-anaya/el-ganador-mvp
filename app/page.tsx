@@ -781,21 +781,26 @@ export default function CompactWhiteMarketplacePage() {
         const data = await res.json();
         if (!active || !Array.isArray(data?.raffles)) return;
         const mapped: CompactRaffleItem[] = data.raffles.map((r: any) => {
-          const total = Math.max(10, Number(r.total_tickets) || 100);
-          const sold = Number(r.sold_count) || 0;
+          const total = Math.max(10, Number(r.totalTickets ?? r.total_tickets) || 100);
+          const sold = Number(r.soldCount ?? r.sold_count) || 0;
           const pct = Math.min(100, Math.round((sold / total) * 100));
+          const price = Number(r.ticketPrice ?? r.ticket_price) || 10000;
+          const winnerNum = r.winnerNumber ?? r.winner_number ?? r.winner_ticket;
           return {
             id: String(r.id),
             title: String(r.title || 'Rifa en Vivo'),
             description: String(r.description || ''),
             merchant: String(r.merchant || 'Comercio Aliado'),
             city: String(r.city || 'Colombia'),
-            priceCop: `$ ${Number(r.ticket_price || 5000).toLocaleString('es-CO')}`,
+            priceCop: r.priceCop || `$ ${price.toLocaleString('es-CO')}`,
             soldPercent: pct,
             soldCountDirect: sold,
-            timeLabel: r.status === 'drawn' ? `🏆 Ganador #${r.winner_ticket || 'OK'}` : `🔴 En Vivo · 1 al ${total}`,
+            timeLabel:
+              r.status === 'drawn'
+                ? `🏆 Ganador #${winnerNum != null ? String(winnerNum).padStart(2, '0') : 'OK'}`
+                : `🔴 En Vivo · 1 al ${total}`,
             category: 'tech',
-            image: r.image_url || '/galeria-premios-el-ganador-realista.jpg',
+            image: r.image || r.image_url || '/galeria-premios-el-ganador-realista.jpg',
             stage: 'closing_soon',
             ballotGrid: total,
             sharePath: `/rifa/${r.id}`,

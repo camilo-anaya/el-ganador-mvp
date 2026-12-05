@@ -346,7 +346,7 @@ create table if not exists public.demo_live_raffles (
   total_tickets integer not null default 100,
   image_url text not null default '/galeria-premios-el-ganador-realista.jpg',
   status text not null default 'open',
-  winner_ticket text,
+  winner_number integer,
   winner_name text,
   winner_phone text,
   eligible_hash text,

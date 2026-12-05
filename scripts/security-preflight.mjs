@@ -90,6 +90,7 @@ const mirroredPairs = [
   ["lib/email.ts", "src/lib/email.ts"],
   ["lib/antifraud.ts", "src/lib/antifraud.ts"],
   ["lib/storyStorage.ts", "src/lib/storyStorage.ts"],
+  ["lib/demoRaffleStore.ts", "src/lib/demoRaffleStore.ts"],
   ["app/api/admin/operator/route.ts", "src/app/api/admin/operator/route.ts"],
   ["app/api/payments/create-intent/route.ts", "src/app/api/payments/create-intent/route.ts"],
   ["app/api/payments/wompi/events/route.ts", "src/app/api/payments/wompi/events/route.ts"],
@@ -101,6 +102,7 @@ const mirroredPairs = [
   ["app/subir-rifa/page.tsx", "src/app/subir-rifa/page.tsx"],
   ["app/rifa/[id]/page.tsx", "src/app/rifa/[id]/page.tsx"],
   ["app/page.tsx", "src/app/page.tsx"],
+  ["app/sorteo-en-vivo/page.tsx", "src/app/sorteo-en-vivo/page.tsx"],
   ["app/empresario/crear-rifa/page.tsx", "src/app/empresario/crear-rifa/page.tsx"],
 ];
 let driftCount = 0;

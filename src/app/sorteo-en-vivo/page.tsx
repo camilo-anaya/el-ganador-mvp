@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { readSurface } from "../../lib/auth-role";
@@ -35,6 +35,86 @@ import "./page.css";
 type GameMode = "balotas" | "ruleta";
 type CartonSize = number;
 type DrawStage = "idle" | "countdown" | "mixing" | "suction" | "slowdown" | "reveal";
+
+const SpectatorWatchTimer = memo(function SpectatorWatchTimer({
+  durationRef,
+}: {
+  durationRef: MutableRefObject<number>;
+}) {
+  const [sec, setSec] = useState(() => durationRef.current);
+
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        setSec(durationRef.current);
+      }
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [durationRef]);
+
+  const mins = Math.floor(sec / 60);
+  const rem = sec % 60;
+  return <span className="tvSponsorSec">{`${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`}</span>;
+});
+
+const OfficialDrawCountdown = memo(function OfficialDrawCountdown({
+  targetMs,
+}: {
+  targetMs: number;
+}) {
+  const [cd, setCd] = useState({ days: 2, hours: 14, mins: 35, secs: 20 });
+
+  useEffect(() => {
+    const update = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      const diff = Math.max(0, targetMs - Date.now());
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      const secs = Math.floor((diff % (1000 * 60)) / 1000);
+      setCd((prev) =>
+        prev.days === days && prev.hours === hours && prev.mins === mins && prev.secs === secs
+          ? prev
+          : { days, hours, mins, secs }
+      );
+    };
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [targetMs]);
+
+  return (
+    <div className="officialDateCountdownBox">
+      <span className="countdownHeaderTag">
+        🔒 FECHA OFICIAL DE JUEGO (EL SORTEO SOLO SE EJECUTA AL CUMPLIRSE EL CONTEO)
+      </span>
+      <div style={{ fontSize: "12px", color: "#ffffff", fontWeight: 800, marginBottom: "6px" }}>
+        📅 Domingo Oficial · 8:00 PM (Supervisión Coljuegos)
+      </div>
+      <div className="countdownDigitsRow">
+        <div className="countdownUnit">
+          <span>{String(cd.days).padStart(2, "0")}</span>
+          <small>Días</small>
+        </div>
+        <span>:</span>
+        <div className="countdownUnit">
+          <span>{String(cd.hours).padStart(2, "0")}</span>
+          <small>Horas</small>
+        </div>
+        <span>:</span>
+        <div className="countdownUnit">
+          <span>{String(cd.mins).padStart(2, "0")}</span>
+          <small>Min</small>
+        </div>
+        <span>:</span>
+        <div className="countdownUnit">
+          <span style={{ color: "#f5b82e" }}>{String(cd.secs).padStart(2, "0")}</span>
+          <small>Seg</small>
+        </div>
+      </div>
+    </div>
+  );
+});
 
 const ACTIVE_DRAW_STORAGE_KEY = "eg_active_draw_session_v1";
 const DRAW_HISTORY_STORAGE_KEY = "eg_draw_history_v1";
@@ -327,6 +407,7 @@ export default function LiveDrawDemoPage() {
   const [ticketViewMode, setTicketViewMode] = useState<"public" | "private">("public");
   const [ticketActiveSection, setTicketActiveSection] = useState<"client" | "business">("business");
   const [stageSecondsLeft, setStageSecondsLeft] = useState<number>(0);
+  const stageSecondsElRef = useRef<HTMLSpanElement | null>(null);
   const [countdownNumber, setCountdownNumber] = useState<number | string | null>(null);
   const [audioStatus, setAudioStatus] = useState<AudioStatusSnapshot>({ state: "idle", message: "" });
   const [wheelSpinDurationSec, setWheelSpinDurationSec] = useState<number>(40);
@@ -360,31 +441,7 @@ export default function LiveDrawDemoPage() {
     return d.getTime();
   }, []);
 
-  const [officialCountdown, setOfficialCountdown] = useState<{ days: number; hours: number; mins: number; secs: number; isReached: boolean }>({
-    days: 2,
-    hours: 14,
-    mins: 35,
-    secs: 20,
-    isReached: false,
-  });
-
   const [isDemoModeActive, setIsDemoModeActive] = useState<boolean>(false);
-
-  useEffect(() => {
-    function updateCountdown() {
-      const now = Date.now();
-      const diff = Math.max(0, OFFICIAL_DRAW_TARGET_DATE_MS - now);
-      const isReached = diff <= 0;
-      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-      const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-      const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-      const secs = Math.floor((diff % (1000 * 60)) / 1000);
-      setOfficialCountdown({ days, hours, mins, secs, isReached });
-    }
-    updateCountdown();
-    const timer = setInterval(updateCountdown, 1000);
-    return () => clearInterval(timer);
-  }, [OFFICIAL_DRAW_TARGET_DATE_MS]);
 
   const [copiedHash, setCopiedHash] = useState<boolean>(false);
   const [showWinnerChatModal, setShowWinnerChatModal] = useState<boolean>(false);
@@ -474,6 +531,40 @@ export default function LiveDrawDemoPage() {
   const [activeDrawId, setActiveDrawId] = useState<string>("RIF-2026-000184");
   const [activeDrawTitle, setActiveDrawTitle] = useState<string>("iPhone 18 Pro 256 GB");
 
+  // 🔗 CONEXIÓN EN TIEMPO REAL CON RIFA SIMULADA (/rifa/[id] -> BALOTERA 3D)
+  const [linkedDemoRaffleId, setLinkedDemoRaffleId] = useState<string | null>(null);
+  const [linkedDemoRaffle, setLinkedDemoRaffle] = useState<{
+    id: string;
+    title: string;
+    description: string;
+    merchant: string;
+    city: string;
+    ticketPrice: number;
+    priceCop: string;
+    totalTickets: number;
+    image: string;
+    status: string;
+    winnerNumber: number | null;
+    winnerName: string | null;
+    winnerPhone: string | null;
+    actaHash: string | null;
+    drawnAt: string | null;
+    startedAtEpochMs: number | null;
+  } | null>(null);
+  const [linkedDemoTickets, setLinkedDemoTickets] = useState<
+    Array<{ id: string; number: number; buyerName: string; buyerPhone?: string; ticketHash: string }>
+  >([]);
+  const [linkedDemoWinner, setLinkedDemoWinner] = useState<{
+    number: string;
+    name: string;
+    phone?: string;
+    actaHash: string;
+    raffleTitle: string;
+  } | null>(null);
+  const [copiedDemoShareLink, setCopiedDemoShareLink] = useState<boolean>(false);
+  const [resettingDemoRaffle, setResettingDemoRaffle] = useState<boolean>(false);
+  const lastSyncedDemoDrawHashRef = useRef<string | null>(null);
+
   // Conteo en tiempo real del dinero en balotas vendidas por sorteo (por evento)
   const activeUnitPrice = Number(
     activeDraw?.unit_price ||
@@ -496,7 +587,6 @@ export default function LiveDrawDemoPage() {
   const activeRevenuePct =
     activeTotalTickets > 0 ? Math.min(100, Math.round((activeSoldTickets / activeTotalTickets) * 100)) : 0;
   const [activeSpectatorCount, setActiveSpectatorCount] = useState<number>(1420);
-  const [spectatorDuration, setSpectatorDuration] = useState<number>(0);
   const [reactionCounts, setReactionCounts] = useState<Record<string, number>>({ "👏": 489, "🔥": 915, "🎉": 630, "❤️": 1240 });
   const [floatingReactions, setFloatingReactions] = useState<{ id: number; emoji: string; left: number }[]>([]);
   const spectatorSessionIdRef = useRef<string>("spec-init");
@@ -810,23 +900,40 @@ export default function LiveDrawDemoPage() {
     setActiveDraw(draw);
     setActiveDrawId(draw.id);
     setActiveDrawTitle(draw.title);
+    const isDemo = Boolean(draw.isDemoRaffle || String(draw.id || "").startsWith("demo-"));
+    if (isDemo) {
+      setLinkedDemoRaffleId(String(draw.id));
+      setMode("balotas");
+    } else {
+      setLinkedDemoRaffleId(null);
+      setLinkedDemoRaffle(null);
+      setLinkedDemoTickets([]);
+      setLinkedDemoWinner(null);
+      lastSyncedDemoDrawHashRef.current = null;
+    }
     if (typeof window !== "undefined" && window.history) {
       const url = new URL(window.location.href);
-      url.searchParams.set("draw", draw.id);
+      if (isDemo) {
+        url.searchParams.set("demoRaffle", draw.id);
+        url.searchParams.delete("draw");
+      } else {
+        url.searchParams.set("draw", draw.id);
+        url.searchParams.delete("demoRaffle");
+      }
       window.history.pushState({}, "", url.toString());
     }
     const sp = getSponsorForTitle(draw.title || "");
     setSponsorBumper({
       visible: true,
-      brand: sp.brand,
-      subtitle: sp.subtitle,
-      logo: sp.logo,
+      brand: isDemo ? draw.admin || "Simulación en Vivo" : sp.brand,
+      subtitle: isDemo ? `Rifa Demo Interactiva · 1 al ${draw.total_tickets || 100}` : sp.subtitle,
+      logo: isDemo ? "🎯" : sp.logo,
       triggerKey: Date.now(),
       collapsed: false,
     });
     // AMARRE ESTRICTO: Las balotas están 100% definidas por el sorteo y la publicación oficial
     const targetTickets = Number(draw.total_tickets || draw.totalTickets || (draw.id?.endsWith('185') ? 200 : draw.id?.endsWith('186') ? 500 : draw.id?.endsWith('184') ? 1000 : 200));
-    if (mode === "balotas") {
+    if (mode === "balotas" || isDemo) {
       setCartonSize(targetTickets);
       const padLength = Math.max(2, String(targetTickets).length);
       setDisplayNumber("1".padStart(padLength, "0"));
@@ -1022,17 +1129,53 @@ export default function LiveDrawDemoPage() {
       })
       .catch(() => {});
 
-    // Cargar canales de sorteos disponibles y sintonizar automáticamente el juego que está en vivo
-    fetch("/api/draws", { cache: "no-store" })
-      .then((res) => res.json())
-      .then((data: { draws?: any[] }) => {
-        if (data && data.draws && data.draws.length > 0) {
-          setAvailableDraws(data.draws);
-          const params = new URLSearchParams(window.location.search);
+    // Cargar canales de sorteos disponibles + rifas demo en vivo subidas por el usuario
+    Promise.all([
+      fetch("/api/draws", { cache: "no-store" }).then((r) => r.json()).catch(() => ({ draws: [] })),
+      fetch("/api/demo-raffle", { cache: "no-store" }).then((r) => r.json()).catch(() => ({ raffles: [] })),
+    ])
+      .then(([drawsData, demoData]: [{ draws?: any[] }, { raffles?: any[] }]) => {
+        const demoRooms = (Array.isArray(demoData?.raffles) ? demoData.raffles : []).map((r: any) => ({
+          id: r.id,
+          title: r.title,
+          admin: r.merchant || "Simulación en Vivo",
+          emoji: "🎯",
+          unit_price: Number(r.ticketPrice || 10000),
+          total_tickets: Number(r.totalTickets || 100),
+          sold: Number(r.soldCount || 0),
+          image_url: r.image || "/galeria-premios-el-ganador-realista.jpg",
+          live: 1,
+          isDemoRaffle: true,
+        }));
+        const baseDraws = Array.isArray(drawsData?.draws) ? drawsData.draws : [];
+        const combinedDraws = [...demoRooms, ...baseDraws];
+
+        const params = new URLSearchParams(window.location.search);
+        const requestedDemoId = params.get("demoRaffle") || (params.get("draw")?.startsWith("demo-") ? params.get("draw") : null);
+
+        if (combinedDraws.length > 0) {
+          setAvailableDraws(combinedDraws);
+        }
+
+        if (requestedDemoId) {
+          setLinkedDemoRaffleId(requestedDemoId);
+          setMode("balotas");
+          const matchDemo = demoRooms.find((d) => d.id === requestedDemoId);
+          if (matchDemo) {
+            setActiveDraw(matchDemo);
+            setActiveDrawId(matchDemo.id);
+            setActiveDrawTitle(matchDemo.title);
+            setCartonSize(matchDemo.total_tickets);
+          }
+          return;
+        }
+
+        if (combinedDraws.length > 0) {
           const requestedId = params.get("draw") || params.get("id");
-          const targetDraw = (requestedId ? data.draws.find((d) => d.id === requestedId) : null) ||
-            data.draws.find((d) => Boolean(d.live)) ||
-            data.draws[0];
+          const targetDraw =
+            (requestedId ? combinedDraws.find((d) => d.id === requestedId) : null) ||
+            baseDraws.find((d) => Boolean(d.live)) ||
+            combinedDraws[0];
           if (targetDraw) {
             switchLiveDraw(targetDraw);
           }
@@ -1040,12 +1183,11 @@ export default function LiveDrawDemoPage() {
       })
       .catch(() => {});
 
-    // Contador de tiempo en sala de espectador para retención CRM
+    // Contador liviano de tiempo en sala sin disparar re-renders cada segundo
     const secTimer = window.setInterval(() => {
-      setSpectatorDuration((prev) => {
-        spectatorDurationRef.current = prev + 1;
-        return prev + 1;
-      });
+      if (document.visibilityState === "visible") {
+        spectatorDurationRef.current += 1;
+      }
     }, 1000);
 
     const sendSpectatorHeartbeat = async () => {
@@ -1126,6 +1268,129 @@ export default function LiveDrawDemoPage() {
       clearInterval(syncInterval);
     };
   }, [isViewerMode, phase]);
+
+  // 🔗 SINCRONIZACIÓN EN TIEMPO REAL (2.5s) DE RIFA SIMULADA CONECTADA A LA BALOTERA 3D
+  useEffect(() => {
+    if (!linkedDemoRaffleId) return;
+    let active = true;
+
+    const pollDemoRaffle = async () => {
+      try {
+        const res = await fetch(`/api/demo-raffle/${encodeURIComponent(linkedDemoRaffleId)}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!active || !data?.raffle) return;
+        const r = data.raffle;
+        const tks = Array.isArray(data.tickets) ? data.tickets : [];
+        const total = Math.max(10, Math.min(100, Number(r.totalTickets) || 100));
+
+        setLinkedDemoRaffle(r);
+        setLinkedDemoTickets(tks);
+        setActiveDrawId(r.id);
+        setActiveDrawTitle(r.title);
+        setActiveDraw({
+          id: r.id,
+          title: r.title,
+          admin: r.merchant || "Simulación en Vivo",
+          emoji: "🎯",
+          unit_price: Number(r.ticketPrice || 10000),
+          total_tickets: total,
+          sold: tks.length,
+          image_url: r.image || "/galeria-premios-el-ganador-realista.jpg",
+          live: 1,
+          isDemoRaffle: true,
+        });
+        setSponsorBumper({
+          visible: true,
+          brand: r.merchant || "Simulación en Vivo",
+          subtitle: `Cartón 1 al ${total} · ${tks.length} boletas tomadas`,
+          logo: "🎯",
+          triggerKey: 1,
+          collapsed: false,
+        });
+
+        if (phase !== "spinning") {
+          setCartonSize(total);
+        }
+
+        if (r.status === "drawn" && r.winnerNumber != null && r.actaHash) {
+          const padLen = Math.max(2, String(total).length);
+          const winStr = String(r.winnerNumber).padStart(padLen, "0");
+          const winObj = {
+            number: winStr,
+            name: r.winnerName || "Ganador Verificado",
+            phone: r.winnerPhone || "",
+            actaHash: r.actaHash,
+            raffleTitle: r.title,
+          };
+          setLinkedDemoWinner(winObj);
+
+          if (lastSyncedDemoDrawHashRef.current !== r.actaHash) {
+            lastSyncedDemoDrawHashRef.current = r.actaHash;
+            if (phase === "ready") {
+              const serverNow = Number(data.serverTime) || Date.now();
+              const ageMs = r.startedAtEpochMs ? serverNow - Number(r.startedAtEpochMs) : 999999;
+              if (ageMs >= -2000 && ageMs < 24000) {
+                playDemo({
+                  selected: winStr,
+                  winnerName: winObj.name,
+                  winnerPhone: winObj.phone,
+                  actaHash: r.actaHash,
+                  raffleTitle: r.title,
+                });
+              } else {
+                setDisplayNumber(winStr);
+                setWinner(winStr);
+                setAuditHash(r.actaHash);
+                setPhase("winner");
+                setStage("reveal");
+                setShowCelebration(true);
+              }
+            }
+          }
+        } else if (r.status === "open") {
+          if (lastSyncedDemoDrawHashRef.current !== null) {
+            lastSyncedDemoDrawHashRef.current = null;
+            setLinkedDemoWinner(null);
+            if (phase === "winner") {
+              setPhase("ready");
+              setStage("idle");
+              setWinner("");
+              setShowCelebration(false);
+            }
+          }
+        }
+      } catch {}
+    };
+
+    pollDemoRaffle();
+    const timer = window.setInterval(pollDemoRaffle, 2500);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedDemoRaffleId, phase]);
+
+  const handleResetLinkedDemoRaffle = async () => {
+    if (!linkedDemoRaffleId || resettingDemoRaffle) return;
+    setResettingDemoRaffle(true);
+    try {
+      await fetch(`/api/demo-raffle/${encodeURIComponent(linkedDemoRaffleId)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reset" }),
+      });
+      lastSyncedDemoDrawHashRef.current = null;
+      setLinkedDemoWinner(null);
+      resetDemo();
+    } catch {
+    } finally {
+      setResettingDemoRaffle(false);
+    }
+  };
 
   // Registra el banco nativo de elementos <audio playsInline> reales del DOM (Apple AVPlayer Playback)
   useEffect(() => {
@@ -1229,21 +1494,21 @@ export default function LiveDrawDemoPage() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    const isCompactMobile = typeof window !== "undefined" && window.innerWidth <= 900;
+    const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, isCompactMobile ? 1.25 : 2) : 1;
     const size = 480; // Diámetro nominal del chasis con escalado de alta fidelidad
-    canvas.width = size * dpr;
-    canvas.height = size * dpr;
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
 
     const radius = size / 2;
     const centerX = size / 2;
     const centerY = size / 2;
 
     const totalCount = eligibleNumbers.length;
-    // Balotas visibles según tamaño de cartón para máxima nitidez y fluidez a 60/120 FPS
-    // Para cartón de 100: EXACTAMENTE las 100 balotas completas (01 a 99)
-    // Para 200: 200 balotas completas. Para 500/1000: densidad optimizada de 120 balotas.
-    const renderCount = Math.min(totalCount, totalCount <= 200 ? totalCount : 120);
-    const ballRadius = renderCount <= 100 ? 18.5 : renderCount <= 200 ? 14 : 11;
+    // En móviles Android/iOS usamos densidad óptima (máx 42 balotas) para 60 FPS reales sin calentamiento ni lag
+    const maxBalls = isCompactMobile ? 42 : totalCount <= 200 ? totalCount : 120;
+    const renderCount = Math.min(totalCount, maxBalls);
+    const ballRadius = renderCount <= 50 ? 22 : renderCount <= 100 ? 18.5 : renderCount <= 200 ? 14 : 11;
 
     // Pre-renderizado de sprite en Canvas Offscreen para aceleración por GPU.
     // Evita 21.600 asignaciones/segundo de createRadialGradient y garantiza 60/120 FPS fluidos.
@@ -1319,6 +1584,31 @@ export default function LiveDrawDemoPage() {
       }
     }
 
+    // Pre-renderizar cada balota CON SU NÚMERO en sprite offscreen individual.
+    // Elimina ctx.fillText() + ctx.save/rotate/restore en cada frame (10x más rápido en Android Skia).
+    const ballFont = `900 ${renderCount <= 100 ? "11.5px" : "9.5px"} 'JetBrains Mono', -apple-system, Arial, sans-serif`;
+    const halfSprite = spriteNominal / 2;
+
+    const createNumberedBallSprite = (numLabel: string): HTMLCanvasElement | null => {
+      if (!spriteCanvas || typeof document === "undefined") return null;
+      const c = document.createElement("canvas");
+      c.width = spriteCanvas.width;
+      c.height = spriteCanvas.height;
+      const bCtx = c.getContext("2d");
+      if (!bCtx) return null;
+      bCtx.drawImage(spriteCanvas, 0, 0);
+      bCtx.scale(spriteDpr, spriteDpr);
+      bCtx.fillStyle = "#09090b";
+      bCtx.font = ballFont;
+      bCtx.textAlign = "center";
+      bCtx.textBaseline = "middle";
+      bCtx.fillText(numLabel, halfSprite, halfSprite + 0.5);
+      if (hasAmbiguityRisk(numLabel)) {
+        bCtx.fillRect(halfSprite - 5, halfSprite + ballRadius * 0.34, 10, 1.3);
+      }
+      return c;
+    };
+
     // Distribución natural y armónica en el fondo de la esfera para inicio inmediato
     const balls = Array.from({ length: renderCount }, (_, i) => {
       const num = eligibleNumbers[i];
@@ -1337,15 +1627,33 @@ export default function LiveDrawDemoPage() {
         num,
         angle: (Math.random() - 0.5) * 0.3,
         vRot: (Math.random() - 0.5) * 0.02,
+        sprite: createNumberedBallSprite(num),
       };
     });
 
     let running = true;
+    let idleSettleFrames = 0;
+    let wakeCheckTimer: number | null = null;
+    let lastFrameTs = typeof performance !== "undefined" ? performance.now() : Date.now();
 
-    function render() {
+    function scheduleNextFrame() {
+      if (!running) return;
+      animFrameRef.current = requestAnimationFrame(render);
+    }
+
+    function render(nowTs?: number) {
       if (!running || !ctx) return;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, size, size);
+
+      // Pausar renderizado si la pestaña no está visible
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        wakeCheckTimer = window.setTimeout(scheduleNextFrame, 350);
+        return;
+      }
+
+      const now = typeof nowTs === "number" ? nowTs : (typeof performance !== "undefined" ? performance.now() : Date.now());
+      // Paso físico independiente de FPS (dt): evita "cámara lenta" si un Android baja de 60Hz
+      const dt = Math.min(2.2, Math.max(0.5, (now - lastFrameTs) / 16.667));
+      lastFrameTs = now;
 
       const currentStage = stageRef.current;
       const isCountdown = currentStage === "countdown";
@@ -1353,6 +1661,15 @@ export default function LiveDrawDemoPage() {
       const isSuction = currentStage === "suction";
       const isSlowdown = currentStage === "slowdown";
       const isIdleOrReveal = currentStage === "idle" || currentStage === "reveal";
+
+      if (isIdleOrReveal) {
+        idleSettleFrames += 1;
+      } else {
+        idleSettleFrames = 0;
+      }
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, size, size);
 
       // Actualizar física de cada balota
       for (let i = 0; i < balls.length; i += 1) {
@@ -1418,12 +1735,12 @@ export default function LiveDrawDemoPage() {
         }
 
         // Límite seguro de velocidad para evitar saltos
-        b.vx = Math.max(-14, Math.min(14, b.vx));
-        b.vy = Math.max(-14, Math.min(14, b.vy));
+        b.vx = Math.max(-15, Math.min(15, b.vx));
+        b.vy = Math.max(-15, Math.min(15, b.vy));
 
-        b.x += b.vx;
-        b.y += b.vy;
-        b.angle += b.vRot;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.angle += b.vRot * dt;
 
         // Rebote elástico contra las paredes esféricas
         const distFromCenter = Math.hypot(b.x - centerX, b.y - centerY);
@@ -1465,37 +1782,43 @@ export default function LiveDrawDemoPage() {
           }
         }
 
-        // Dibujar Balota 3D con textura pre-renderizada acelerada por GPU (60/120 FPS ultra fluidos)
-        ctx.save();
-        ctx.translate(b.x, b.y);
-        ctx.rotate(b.angle);
-
-        if (spriteCanvas) {
-          ctx.drawImage(spriteCanvas, -spriteNominal / 2, -spriteNominal / 2, spriteNominal, spriteNominal);
+        // Blit GPU directo de sprite pre-numerado (sin ctx.fillText ni save/rotate en móvil)
+        if (b.sprite) {
+          if (isCompactMobile) {
+            ctx.drawImage(b.sprite, (b.x - halfSprite) | 0, (b.y - halfSprite) | 0, spriteNominal, spriteNominal);
+          } else {
+            ctx.save();
+            ctx.translate(b.x, b.y);
+            ctx.rotate(b.angle);
+            ctx.drawImage(b.sprite, -halfSprite, -halfSprite, spriteNominal, spriteNominal);
+            ctx.restore();
+          }
+        } else if (spriteCanvas) {
+          ctx.drawImage(spriteCanvas, (b.x - halfSprite) | 0, (b.y - halfSprite) | 0, spriteNominal, spriteNominal);
         } else {
           ctx.beginPath();
-          ctx.arc(0, 0, ballRadius, 0, Math.PI * 2);
+          ctx.arc(b.x, b.y, ballRadius, 0, Math.PI * 2);
           ctx.fillStyle = "#fafaf8";
           ctx.fill();
         }
-
-        // Número de dos dígitos de alto contraste en negro carbón profundo
-        ctx.fillStyle = "#09090b";
-        ctx.font = `900 ${renderCount <= 100 ? "11.5px" : "9.5px"} 'JetBrains Mono', -apple-system, Arial, sans-serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(b.num, 0, 0.5);
-
-        // Subrayado legal para balotas con riesgo de rotación (6 vs 9)
-        if (hasAmbiguityRisk(b.num)) {
-          ctx.fillStyle = "#09090b";
-          ctx.fillRect(-5, ballRadius * 0.34, 10, 1.3);
-        }
-
-        ctx.restore();
       }
 
-      animFrameRef.current = requestAnimationFrame(render);
+      // Reposo real (0 FPS en CPU/GPU): una vez asentadas las balotas en espera/revelado, no vuelve a dibujar hasta que arranque el sorteo
+      if (isIdleOrReveal && idleSettleFrames >= 55) {
+        const pollStageWake = () => {
+          if (!running) return;
+          if (stageRef.current !== "idle" && stageRef.current !== "reveal") {
+            idleSettleFrames = 0;
+            scheduleNextFrame();
+          } else {
+            wakeCheckTimer = window.setTimeout(pollStageWake, 220);
+          }
+        };
+        wakeCheckTimer = window.setTimeout(pollStageWake, 220);
+        return;
+      }
+
+      scheduleNextFrame();
     }
 
     render();
@@ -1503,6 +1826,7 @@ export default function LiveDrawDemoPage() {
     return () => {
       running = false;
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+      if (wakeCheckTimer) window.clearTimeout(wakeCheckTimer);
     };
   }, [canvasEl, mode, eligibleNumbers]);
 
@@ -1672,7 +1996,14 @@ export default function LiveDrawDemoPage() {
     entries: string[],
     currentMode: GameMode,
     currentCartonSize: CartonSize,
-    currentWheelSize: number
+    currentWheelSize: number,
+    forcedSelection?: {
+      selected: string;
+      winnerName?: string;
+      winnerPhone?: string;
+      actaHash?: string;
+      raffleTitle?: string;
+    }
   ) {
     // 1. Obtener entropía criptográfica real de 256 bits
     const seedBytes = new Uint8Array(32);
@@ -1684,7 +2015,7 @@ export default function LiveDrawDemoPage() {
     const listCanonical = canonicalListBytes(entries);
     const calculatedListHash = await sha256Hex(listCanonical);
 
-    // 3. Derivación determinista uniforme sin sesgo (HMAC-SHA-256)
+    // 3. Derivación determinista uniforme sin sesgo (HMAC-SHA-256) o ganador sellado de simulación en vivo
     const drawId = `EG-${currentMode.toUpperCase()}-${Date.now().toString().slice(-6)}`;
     const derivation = await deriveWinnerIndex({
       drawId,
@@ -1694,8 +2025,21 @@ export default function LiveDrawDemoPage() {
       publicRandomness: null,
     });
 
-    const chosenIndex = derivation.index;
-    const selected = entries[chosenIndex];
+    let chosenIndex = derivation.index;
+    let selected = entries[chosenIndex];
+
+    if (forcedSelection?.selected) {
+      const targetNum = parseInt(forcedSelection.selected, 10);
+      const exactIdx = entries.findIndex(
+        (e) => e === forcedSelection.selected || (!Number.isNaN(targetNum) && parseInt(e, 10) === targetNum)
+      );
+      if (exactIdx >= 0) {
+        chosenIndex = exactIdx;
+        selected = entries[exactIdx];
+      } else {
+        selected = forcedSelection.selected;
+      }
+    }
 
     // 4. Estructurar el Acta Oficial Firmada (100% compatible con Verificador Independiente)
     const seedCommitment = await sha256Hex(fromHex(seedHex, 32));
@@ -2317,7 +2661,9 @@ export default function LiveDrawDemoPage() {
         const sLeft = Math.max(1, Math.ceil(BALOTAS_TIMELINE.SUCTION_START - t));
         if (sLeft !== lastSecLeft) {
           lastSecLeft = sLeft;
-          setStageSecondsLeft(sLeft);
+          if (stageSecondsElRef.current) {
+            stageSecondsElRef.current.textContent = String(sLeft);
+          }
         }
       } else if (t < BALOTAS_TIMELINE.SLOWDOWN_START) {
         if (lastStage !== "suction") {
@@ -2327,7 +2673,9 @@ export default function LiveDrawDemoPage() {
         const sLeft = Math.max(1, Math.ceil(BALOTAS_TIMELINE.SLOWDOWN_START - t));
         if (sLeft !== lastSecLeft) {
           lastSecLeft = sLeft;
-          setStageSecondsLeft(sLeft);
+          if (stageSecondsElRef.current) {
+            stageSecondsElRef.current.textContent = String(sLeft);
+          }
         }
         // EN SUCCIÓN: La balota seleccionada sube y se aloja fija en la torreta en oro 24K (cero parpadeo aleatorio)
         if (resolvedResult && lastDisplayNum !== resolvedResult.selected) {
@@ -2342,7 +2690,9 @@ export default function LiveDrawDemoPage() {
         const sLeft = Math.max(1, Math.ceil(BALOTAS_TIMELINE.REVEAL_START - t));
         if (sLeft !== lastSecLeft) {
           lastSecLeft = sLeft;
-          setStageSecondsLeft(sLeft);
+          if (stageSecondsElRef.current) {
+            stageSecondsElRef.current.textContent = String(sLeft);
+          }
         }
         if (resolvedResult && lastDisplayNum !== resolvedResult.selected) {
           lastDisplayNum = resolvedResult.selected;
@@ -2361,7 +2711,7 @@ export default function LiveDrawDemoPage() {
           ticketDelaySec: REVEAL_TICKET_DELAY_SEC,
         });
       }
-    }, 16);
+    }, 100);
   }
 
   // RECUPERACIÓN INMUTABLE EN CASO DE RECARGA DE PÁGINA (F5 / Pull-to-refresh / corte de red)
@@ -2453,7 +2803,13 @@ export default function LiveDrawDemoPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function playDemo() {
+  function playDemo(forcedServerWinner?: {
+    selected: string;
+    winnerName?: string;
+    winnerPhone?: string;
+    actaHash?: string;
+    raffleTitle?: string;
+  }) {
     setIsDemoModeActive(true);
     if (phase === "spinning") return;
     const currentMode = mode;
@@ -2461,6 +2817,13 @@ export default function LiveDrawDemoPage() {
     const currentWheelSize = wheelSize;
     const currentWheelDraft = wheelDraft;
     const entries = currentMode === "balotas" ? eligibleNumbers : wheelPlayers;
+
+    if (linkedDemoRaffle && !forcedServerWinner && linkedDemoTickets.length === 0) {
+      setDemoError(
+        `Aún no hay boletas tomadas en "${linkedDemoRaffle.title}". Comparte el link para que al menos 1 persona coja su número del 1 al ${linkedDemoRaffle.totalTickets} antes de girar la balotera.`
+      );
+      return;
+    }
 
     if (entries.length < (currentMode === "ruleta" ? currentWheelSize : 2)) {
       setDemoError(`Completa los ${currentWheelSize} números antes de girar la ruleta.`);
@@ -2506,11 +2869,51 @@ export default function LiveDrawDemoPage() {
     setCountdownNumber(null);
     setStageSecondsLeft(currentMode === "ruleta" ? 20 : 15);
 
-    // 3. Derivación criptográfica inmediata (<15ms) + Sello persistente contra recargas accidentales
+    // 3. Derivación criptográfica inmediata (<15ms) o ejecución CSPRNG real en servidor para rifa simulada conectada
     let resolvedResult: ResolvedDrawBundle | null = null;
-    computeOfficialDrawResult(entries, currentMode, currentCartonSize, currentWheelSize).then((res) => {
+    const resolvePromise = (async () => {
+      let forced = forcedServerWinner;
+
+      if (linkedDemoRaffle && !forced) {
+        try {
+          const drawApiRes = await fetch(`/api/demo-raffle/${encodeURIComponent(linkedDemoRaffle.id)}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "draw", startedAtEpochMs }),
+          });
+          const drawData = await drawApiRes.json();
+          if (drawApiRes.ok && drawData?.winnerNumber != null) {
+            const padLen = Math.max(2, String(linkedDemoRaffle.totalTickets || currentCartonSize).length);
+            const winFormatted = String(drawData.winnerNumber).padStart(padLen, "0");
+            const actaH = String(drawData.actaHash || "");
+            lastSyncedDemoDrawHashRef.current = actaH;
+            forced = {
+              selected: winFormatted,
+              winnerName: drawData.winnerName || "Ganador Verificado",
+              winnerPhone: drawData.winnerPhone || "",
+              actaHash: actaH,
+              raffleTitle: linkedDemoRaffle.title,
+            };
+            setLinkedDemoWinner({
+              number: winFormatted,
+              name: forced.winnerName || "Ganador Verificado",
+              phone: forced.winnerPhone,
+              actaHash: actaH,
+              raffleTitle: linkedDemoRaffle.title,
+            });
+          }
+        } catch {}
+      }
+
+      const res = await computeOfficialDrawResult(
+        entries,
+        currentMode,
+        currentCartonSize,
+        currentWheelSize,
+        forced
+      );
       resolvedResult = res;
-      setAuditHash(res.calculatedListHash);
+      setAuditHash(forced?.actaHash || res.calculatedListHash);
       setWinnerTicket(res.generatedTicket);
       try {
         const persisted: PersistedDrawSession = {
@@ -2538,10 +2941,11 @@ export default function LiveDrawDemoPage() {
           selected: res.selected,
           startedAtEpochMs,
           actData: res.actData,
-          listHash: res.calculatedListHash,
+          listHash: forced?.actaHash || res.calculatedListHash,
         }),
       }).catch(() => {});
-    });
+    })();
+    void resolvePromise;
 
     // 4. Reloj maestro unificado a 50ms gobernado directamente por `drawAudio.getSequenceTimeSec()`
     startMasterDrawLoop({
@@ -2570,7 +2974,7 @@ export default function LiveDrawDemoPage() {
             drawAudio.attachMediaBank({ balotas: el });
           }}
           playsInline
-          preload="auto"
+          preload="none"
           crossOrigin="anonymous"
         >
           <source src="/audio/master-balotas-v6.m4a?v=fv9" type="audio/mp4" />
@@ -2582,7 +2986,7 @@ export default function LiveDrawDemoPage() {
             drawAudio.attachMediaBank({ ruleta: el });
           }}
           playsInline
-          preload="auto"
+          preload="none"
           crossOrigin="anonymous"
         >
           <source src="/audio/master-ruleta-v9.m4a?v=fv12" type="audio/mp4" />
@@ -2594,7 +2998,7 @@ export default function LiveDrawDemoPage() {
             drawAudio.attachMediaBank({ test: el });
           }}
           playsInline
-          preload="auto"
+          preload="none"
           crossOrigin="anonymous"
         >
           <source src="/audio/test-check-v5.m4a" type="audio/mp4" />
@@ -2606,7 +3010,7 @@ export default function LiveDrawDemoPage() {
             drawAudio.attachMediaBank({ voice: el });
           }}
           playsInline
-          preload="auto"
+          preload="none"
           crossOrigin="anonymous"
         >
           <source src="/audio/felicidades-v5.m4a" type="audio/mp4" />
@@ -2844,6 +3248,194 @@ export default function LiveDrawDemoPage() {
           </div>
         )}
 
+        {/* 🎯 PANEL EN TIEMPO REAL DE LA RIFA SIMULADA CONECTADA A NUESTRA BALOTERA */}
+        {linkedDemoRaffle && !isCinemaFullscreen && (
+          <div
+            style={{
+              marginBottom: "14px",
+              padding: "14px 16px",
+              borderRadius: "18px",
+              background:
+                phase === "winner" && linkedDemoWinner
+                  ? "linear-gradient(135deg, rgba(245,184,46,0.22) 0%, rgba(16,185,129,0.22) 100%)"
+                  : "linear-gradient(135deg, rgba(16,185,129,0.16) 0%, rgba(0,122,255,0.16) 100%)",
+              border:
+                phase === "winner" && linkedDemoWinner
+                  ? "2px solid #f5b82e"
+                  : "1.5px solid rgba(16,185,129,0.45)",
+              display: "flex",
+              flexDirection: "column",
+              gap: "10px",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                <img
+                  src={linkedDemoRaffle.image || "/galeria-premios-el-ganador-realista.jpg"}
+                  alt={linkedDemoRaffle.title}
+                  style={{ width: "54px", height: "54px", borderRadius: "12px", objectFit: "cover", border: "1.5px solid rgba(255,255,255,0.25)" }}
+                />
+                <div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                    <span style={{ background: "#10b981", color: "#fff", fontSize: "10px", fontWeight: 900, padding: "2px 8px", borderRadius: "999px" }}>
+                      🔴 SIMULACIÓN EN VIVO CONECTADA
+                    </span>
+                    <span style={{ fontSize: "11px", fontWeight: 800, color: "#38bdf8" }}>
+                      🎟️ {linkedDemoTickets.length} / {linkedDemoRaffle.totalTickets} boletas cogidas
+                    </span>
+                  </div>
+                  <div style={{ fontSize: "15px", fontWeight: 900, marginTop: "3px" }}>
+                    {linkedDemoRaffle.title}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                {phase === "ready" && !isViewerMode && (
+                  <button
+                    type="button"
+                    disabled={linkedDemoTickets.length === 0}
+                    onClick={() => {
+                      triggerHaptic([25, 15, 25]);
+                      playDemo();
+                    }}
+                    style={{
+                      padding: "9px 15px",
+                      borderRadius: "10px",
+                      border: "none",
+                      background:
+                        linkedDemoTickets.length === 0
+                          ? "#475569"
+                          : "linear-gradient(135deg, #ef4444 0%, #dc2626 100%)",
+                      color: "#ffffff",
+                      fontWeight: 900,
+                      fontSize: "12.5px",
+                      cursor: linkedDemoTickets.length === 0 ? "not-allowed" : "pointer",
+                      boxShadow: linkedDemoTickets.length > 0 ? "0 6px 18px rgba(239,68,68,0.4)" : "none",
+                    }}
+                  >
+                    {linkedDemoTickets.length === 0
+                      ? "⏳ Esperando 1ra boleta..."
+                      : `🎱 JUGAR BALOTERA AHORA (${linkedDemoTickets.length})`}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = `${window.location.origin}/rifa/${linkedDemoRaffle.id}`;
+                    navigator.clipboard?.writeText(url);
+                    setCopiedDemoShareLink(true);
+                    setTimeout(() => setCopiedDemoShareLink(false), 2000);
+                  }}
+                  style={{
+                    padding: "8px 12px",
+                    borderRadius: "10px",
+                    border: "1px solid rgba(56,189,248,0.45)",
+                    background: "rgba(0,122,255,0.2)",
+                    color: "#ffffff",
+                    fontWeight: 800,
+                    fontSize: "12px",
+                    cursor: "pointer",
+                  }}
+                >
+                  {copiedDemoShareLink ? "✓ Link Copiado" : "📋 Copiar Link Boletas"}
+                </button>
+                <Link
+                  href={`/rifa/${linkedDemoRaffle.id}`}
+                  style={{
+                    padding: "8px 12px",
+                    borderRadius: "10px",
+                    border: "1px solid rgba(255,255,255,0.25)",
+                    background: "rgba(15,23,42,0.55)",
+                    color: "#ffffff",
+                    fontWeight: 800,
+                    fontSize: "12px",
+                    textDecoration: "none",
+                  }}
+                >
+                  🎟️ Ver Cartón 1–{linkedDemoRaffle.totalTickets}
+                </Link>
+              </div>
+            </div>
+
+            {phase === "winner" && linkedDemoWinner ? (
+              <div
+                style={{
+                  padding: "14px 16px",
+                  borderRadius: "14px",
+                  background: "rgba(15,23,42,0.82)",
+                  border: "2px solid #f5b82e",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  gap: "12px",
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: "11px", fontWeight: 900, color: "#fbbf24", letterSpacing: "0.06em" }}>
+                    🏆 GANADOR REAL DE ESTA SIMULACIÓN EN TIEMPO REAL
+                  </div>
+                  <div style={{ fontSize: "20px", fontWeight: 950, color: "#ffffff", marginTop: "3px" }}>
+                    Balota #{linkedDemoWinner.number} · {linkedDemoWinner.name}
+                  </div>
+                  <div style={{ fontSize: "11px", color: "#94a3b8", marginTop: "2px", wordBreak: "break-all" }}>
+                    Acta SHA-256: <code style={{ color: "#34d399" }}>{linkedDemoWinner.actaHash.slice(0, 32)}...</code>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={resettingDemoRaffle}
+                  onClick={handleResetLinkedDemoRaffle}
+                  style={{
+                    padding: "10px 14px",
+                    borderRadius: "10px",
+                    border: "none",
+                    background: "linear-gradient(135deg, #10b981 0%, #007AFF 100%)",
+                    color: "#ffffff",
+                    fontWeight: 900,
+                    fontSize: "12.5px",
+                    cursor: "pointer",
+                  }}
+                >
+                  {resettingDemoRaffle ? "⏳ Reiniciando..." : "🔄 Jugar Nueva Ronda"}
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" }}>
+                {linkedDemoTickets.length === 0 ? (
+                  <span style={{ fontSize: "12px", color: "#fbbf24", fontWeight: 700 }}>
+                    ⏳ Esperando participantes en vivo... Comparte el link para que cojan boletas del 1 al {linkedDemoRaffle.totalTickets} y luego pulsa «Iniciar Sorteo» abajo.
+                  </span>
+                ) : (
+                  <>
+                    <span style={{ fontSize: "11.5px", fontWeight: 800, color: "#34d399" }}>Participantes en balotera:</span>
+                    {linkedDemoTickets.slice(0, 14).map((t) => (
+                      <span
+                        key={t.id}
+                        style={{
+                          padding: "3px 9px",
+                          borderRadius: "999px",
+                          background: "rgba(15,23,42,0.65)",
+                          border: "1px solid rgba(56,189,248,0.35)",
+                          fontSize: "11px",
+                          fontWeight: 800,
+                          color: "#ffffff",
+                        }}
+                      >
+                        #{String(t.number).padStart(2, "0")} {t.buyerName}
+                      </span>
+                    ))}
+                    {linkedDemoTickets.length > 14 && (
+                      <span style={{ fontSize: "11px", opacity: 0.85 }}>+{linkedDemoTickets.length - 14} más</span>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="liveDemoStageGrid">
           {/* MÁQUINA DE BALOTAS / RULETA (Se adueña de toda la pantalla durante el sorteo) */}
           <div
@@ -2959,7 +3551,7 @@ export default function LiveDrawDemoPage() {
                   <span className="tvSponsorPillTag">⚡ PATROCINADOR OFICIAL</span>
                   <div className="tvSponsorTimerPill">
                     <span className="tvLiveTimeDot" />
-                    <span className="tvSponsorSec">{formatWatchTime(spectatorDuration)}</span>
+                    <SpectatorWatchTimer durationRef={spectatorDurationRef} />
 
                     {/* MOVER POSICIÓN (ARRIBA / ABAJO) */}
                     <button
@@ -3518,7 +4110,7 @@ export default function LiveDrawDemoPage() {
                         const bx = Math.round((225 + 221 * Math.cos(angle)) * 10) / 10;
                         const by = Math.round((225 + 221 * Math.sin(angle)) * 10) / 10;
                         return (
-                          <g key={i} filter="url(#boltShadow)">
+                          <g key={i}>
                             <circle cx={bx} cy={by} r="5" fill="url(#boltGrad)" stroke="#382404" strokeWidth="0.8" />
                             <circle cx={bx} cy={by} r="1.8" fill="#1b1203" />
                             <line x1={bx - 2.2} y1={by} x2={bx + 2.2} y2={by} stroke="rgba(255,255,255,0.4)" strokeWidth="0.5" />
@@ -3726,8 +4318,12 @@ export default function LiveDrawDemoPage() {
                         ? `⏱️ INICIANDO EXTRACCIÓN EN ${countdownNumber}...`
                         : "🎙️ ANUNCIO OFICIAL · EL CÍRCULO DORADO"
                     )}
-                    {stage === "mixing" && `🌀 FASE 1: AGITACIÓN Y MEZCLA (${stageSecondsLeft}s)...`}
-                    {stage === "suction" && `⚡ FASE 2: SUCCIÓN DE BALOTA GANADORA (${stageSecondsLeft}s)...`}
+                    {stage === "mixing" && (
+                      <>🌀 FASE 1: AGITACIÓN Y MEZCLA (<span ref={stageSecondsElRef}>{stageSecondsLeft}</span>s)...</>
+                    )}
+                    {stage === "suction" && (
+                      <>⚡ FASE 2: SUCCIÓN DE BALOTA GANADORA (<span ref={stageSecondsElRef}>{stageSecondsLeft}</span>s)...</>
+                    )}
                     {stage === "slowdown" && "🎯 FASE 3: COMPROBANDO NÚMERO GANADOR..."}
                     {stage === "reveal" && `★ ¡BALOTA GANADORA OFICIAL: ${winner}! ★`}
                   </span>
@@ -4061,7 +4657,9 @@ export default function LiveDrawDemoPage() {
             {isCinemaFullscreen && phase === "winner" && winner && (
               <div className="cinemaWinnerSpotlightBar">
                 <strong>
-                  {mode === "balotas"
+                  {linkedDemoWinner
+                    ? `🏆 GANADOR REAL: BALOTA #${linkedDemoWinner.number} · ${linkedDemoWinner.name.toUpperCase()} (${linkedDemoWinner.raffleTitle})`
+                    : mode === "balotas"
                     ? `🏆 BALOTA #${winner} · “${numberToSpanishWords(winner).toUpperCase()}”`
                     : `🏆 NÚMERO #${rouletteWinnerNum} · “${numberToSpanishWords(rouletteWinnerNum).toUpperCase()}”${
                         rouletteWinnerCustomName ? ` (${rouletteWinnerCustomName})` : ""
@@ -4476,36 +5074,8 @@ export default function LiveDrawDemoPage() {
                     </div>
                   </div>
 
-                  {/* BANNER DE FECHA OFICIAL Y CONTEO REGRESIVO */}
-                  <div className="officialDateCountdownBox">
-                    <span className="countdownHeaderTag">
-                      🔒 FECHA OFICIAL DE JUEGO (EL SORTEO SOLO SE EJECUTA AL CUMPLIRSE EL CONTEO)
-                    </span>
-                    <div style={{ fontSize: '12px', color: '#ffffff', fontWeight: 800, marginBottom: '6px' }}>
-                      📅 Domingo Oficial · 8:00 PM (Supervisión Coljuegos)
-                    </div>
-                    <div className="countdownDigitsRow">
-                      <div className="countdownUnit">
-                        <span>{String(officialCountdown.days).padStart(2, '0')}</span>
-                        <small>Días</small>
-                      </div>
-                      <span>:</span>
-                      <div className="countdownUnit">
-                        <span>{String(officialCountdown.hours).padStart(2, '0')}</span>
-                        <small>Horas</small>
-                      </div>
-                      <span>:</span>
-                      <div className="countdownUnit">
-                        <span>{String(officialCountdown.mins).padStart(2, '0')}</span>
-                        <small>Min</small>
-                      </div>
-                      <span>:</span>
-                      <div className="countdownUnit">
-                        <span style={{ color: '#f5b82e' }}>{String(officialCountdown.secs).padStart(2, '0')}</span>
-                        <small>Seg</small>
-                      </div>
-                    </div>
-                  </div>
+                  {/* BANNER DE FECHA OFICIAL Y CONTEO REGRESIVO (AISLADO PARA CERO RE-RENDERS GLOBALES) */}
+                  <OfficialDrawCountdown targetMs={OFFICIAL_DRAW_TARGET_DATE_MS} />
                 </div>
 
                 {/* MODALIDAD DE JUEGO */}

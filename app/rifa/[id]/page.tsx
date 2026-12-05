@@ -699,40 +699,67 @@ export default function LiveDemoRaffleRoomPage() {
               </button>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'center' }}>
-              <div style={{ fontSize: '14px', fontWeight: 900 }}>
-                🔴 Jugar Esta Rifa en Vivo Ahora Mismo
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'center' }}>
+              <div style={{ fontSize: '14.5px', fontWeight: 900 }}>
+                🔴 Jugar Esta Rifa en Nuestra Balotera 3D en Vivo
               </div>
               <p style={{ margin: 0, fontSize: '12px', color: textSub, maxWidth: '460px' }}>
-                Cuando todos en la reunión hayan cogido su boleta abajo, pulsa este botón para girar la balotera en tiempo real y revelar al ganador con acta SHA-256 en todos los celulares.
+                Cuando todos hayan cogido su boleta del 1 al {totalTickets}, abre nuestra Balotera 3D oficial conectada en tiempo real a esta rifa: al jugarla mostrará el número y el nombre real del ganador en vivo en todos los celulares.
               </p>
-              <button
-                type="button"
-                disabled={drawingBusy || tickets.length === 0}
-                onClick={handlePlayLiveNow}
+              <Link
+                href={`/sorteo-en-vivo?demoRaffle=${encodeURIComponent(raffle.id)}`}
                 style={{
+                  display: 'inline-block',
                   width: '100%',
-                  maxWidth: '380px',
-                  padding: '13px 18px',
+                  maxWidth: '400px',
+                  padding: '14px 18px',
                   borderRadius: '14px',
-                  border: 'none',
-                  background:
-                    tickets.length === 0
-                      ? '#64748b'
-                      : 'linear-gradient(135deg, #ef4444 0%, #dc2626 55%, #b91c1c 100%)',
+                  textDecoration: 'none',
+                  textAlign: 'center',
+                  background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 55%, #b91c1c 100%)',
                   color: '#ffffff',
                   fontSize: '14.5px',
                   fontWeight: 900,
-                  cursor: tickets.length === 0 ? 'not-allowed' : 'pointer',
-                  boxShadow: tickets.length > 0 ? '0 8px 24px rgba(220, 38, 38, 0.4)' : 'none',
+                  boxShadow: '0 8px 24px rgba(220, 38, 38, 0.42)',
+                  boxSizing: 'border-box',
                 }}
               >
-                {drawingBusy
-                  ? '⏳ Ejecutando Sorteo...'
-                  : tickets.length === 0
-                  ? '⏳ Toma al menos 1 boleta para jugar'
-                  : `🎱 JUGAR RIFA EN VIVO (${tickets.length} ${tickets.length === 1 ? 'boleta' : 'boletas'})`}
-              </button>
+                🎱 ABRIR EN NUESTRA BALOTERA 3D Y JUGAR ({tickets.length} {tickets.length === 1 ? 'boleta' : 'boletas'}) →
+              </Link>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                <Link
+                  href={`/sorteo-en-vivo?demoRaffle=${encodeURIComponent(raffle.id)}&viewer=1`}
+                  style={{
+                    padding: '8px 13px',
+                    borderRadius: '10px',
+                    border: `1px solid ${border}`,
+                    background: isDark ? 'rgba(0,122,255,0.16)' : '#eff6ff',
+                    color: isDark ? '#38bdf8' : '#0369a1',
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    textDecoration: 'none',
+                  }}
+                >
+                  📺 Ver Balotera en Vivo (Espectador)
+                </Link>
+                <button
+                  type="button"
+                  disabled={drawingBusy || tickets.length === 0}
+                  onClick={handlePlayLiveNow}
+                  style={{
+                    padding: '8px 13px',
+                    borderRadius: '10px',
+                    border: `1px solid ${border}`,
+                    background: 'transparent',
+                    color: tickets.length === 0 ? textSub : textMain,
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    cursor: tickets.length === 0 ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  {drawingBusy ? '⏳ Sorteando...' : '⚡ Sorteo Rápido Aquí'}
+                </button>
+              </div>
             </div>
           )}
         </section>
