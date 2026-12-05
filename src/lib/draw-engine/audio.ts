@@ -59,6 +59,10 @@ type PersistentGlobalBank = {
   voice: HTMLAudioElement;
   unlocked: WeakSet<HTMLAudioElement>;
   audioCtx: AudioContext | null;
+  gainNode: GainNode | null;
+  decodedBuffers: Partial<Record<SequenceMode, AudioBuffer>>;
+  decodingPromises: Partial<Record<SequenceMode, Promise<AudioBuffer | null>>>;
+  globalListenersInstalled: boolean;
 };
 
 declare global {
@@ -163,6 +167,10 @@ function getOrCreatePersistentBank(): PersistentGlobalBank | null {
     voice,
     unlocked: new WeakSet<HTMLAudioElement>(),
     audioCtx: null,
+    gainNode: null,
+    decodedBuffers: {},
+    decodingPromises: {},
+    globalListenersInstalled: false,
   };
   return globalThis.__egPersistentAudioBank;
 }
@@ -178,6 +186,9 @@ class NativeDrawAudioEngine {
   private isMuted = false;
   private isSequenceActive = false;
   private activeMasterEl: HTMLAudioElement | null = null;
+  private activeBufferSource: AudioBufferSourceNode | null = null;
+  private activeBufferStartCtxTime = 0;
+  private activeBufferStartOffsetSec = 0;
   private wallStartMs = 0;
   private lastAudioTimeSec = 0;
   private lastAudioSampleWallMs = 0;
@@ -247,11 +258,169 @@ class NativeDrawAudioEngine {
   }
 
   /**
-   * DESBLOQUEO REAL PARA IPHONE (iOS Safari / WebKit AVPlayer):
-   * Debe invocarse síncronamente dentro de CUALQUIER gesto táctil del usuario (tocar un número,
-   * pulsar botón de boleta, temporizador o entrar a Balotera).
-   * Reproduce 1 instante silenciado sobre las instancias persistentes para que Apple WebKit
-   * las marque como autorizadas de forma permanente durante toda la sesión SPA.
+   * Instala listeners globales silenciosos una sola vez en toda la app (layout raíz).
+   * Así, CUALQUIER toque natural del inversionista (abrir una rifa, tocar un número, escribir su nombre)
+   * desbloquea iPhone WebKit + AudioContext + pre-decodifica la pista sin mostrar botones ni pedir permisos.
+   */
+  installGlobalSilentAudioPriming(): void {
+    if (typeof window === "undefined") return;
+    const persistent = getOrCreatePersistentBank();
+    if (!persistent || persistent.globalListenersInstalled) return;
+    persistent.globalListenersInstalled = true;
+
+    const silentPrime = () => {
+      try {
+        this.primeForIphone();
+      } catch {}
+    };
+    // En iOS Safari, `touchend` y `click` son los gestos más confiables para autorizar AVPlayer y AudioContext
+    window.addEventListener("touchend", silentPrime, { passive: true, capture: true });
+    window.addEventListener("click", silentPrime, { passive: true, capture: true });
+    window.addEventListener("pointerdown", silentPrime, { passive: true, capture: true });
+    window.addEventListener("keydown", silentPrime, { passive: true, capture: true });
+  }
+
+  private getOrCreateAudioContext(persistent: PersistentGlobalBank): AudioContext | null {
+    if (typeof window === "undefined") return null;
+    try {
+      const AudioCtxCtor =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtxCtor) return null;
+      if (!persistent.audioCtx || persistent.audioCtx.state === "closed") {
+        persistent.audioCtx = new AudioCtxCtor();
+        persistent.gainNode = persistent.audioCtx.createGain();
+        persistent.gainNode.gain.value = this.isMuted ? 0 : 1;
+        persistent.gainNode.connect(persistent.audioCtx.destination);
+      } else if (!persistent.gainNode) {
+        persistent.gainNode = persistent.audioCtx.createGain();
+        persistent.gainNode.gain.value = this.isMuted ? 0 : 1;
+        persistent.gainNode.connect(persistent.audioCtx.destination);
+      }
+      return persistent.audioCtx;
+    } catch {
+      return null;
+    }
+  }
+
+  private ensureDecodedBuffer(mode: SequenceMode): Promise<AudioBuffer | null> {
+    if (typeof window === "undefined") return Promise.resolve(null);
+    const persistent = getOrCreatePersistentBank();
+    if (!persistent) return Promise.resolve(null);
+    if (persistent.decodedBuffers[mode]) {
+      return Promise.resolve(persistent.decodedBuffers[mode]!);
+    }
+    if (persistent.decodingPromises[mode]) {
+      return persistent.decodingPromises[mode]!;
+    }
+    const ctx = this.getOrCreateAudioContext(persistent);
+    if (!ctx) return Promise.resolve(null);
+
+    const url = mode === "balotas" ? AUDIO_SOURCES.balotasPrimary : AUDIO_SOURCES.ruletaPrimary;
+    const task = fetch(url, { cache: "force-cache" })
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((arr) => (arr ? ctx.decodeAudioData(arr.slice(0)) : null))
+      .then((decoded) => {
+        if (decoded) {
+          persistent.decodedBuffers[mode] = decoded;
+        }
+        return decoded;
+      })
+      .catch(() => {
+        delete persistent.decodingPromises[mode];
+        return null;
+      });
+
+    persistent.decodingPromises[mode] = task;
+    return task;
+  }
+
+  private stopWebAudioSource(): void {
+    if (this.activeBufferSource) {
+      try {
+        this.activeBufferSource.onended = null;
+        this.activeBufferSource.stop();
+        this.activeBufferSource.disconnect();
+      } catch {}
+      this.activeBufferSource = null;
+    }
+    this.activeBufferStartCtxTime = 0;
+    this.activeBufferStartOffsetSec = 0;
+  }
+
+  /**
+   * Motor silencioso de respaldo Web Audio API (`AudioBufferSourceNode`) para iPhone:
+   * Una vez desbloqueado `AudioContext` con cualquier toque natural previo en la app,
+   * NUNCA expira durante cuentas regresivas largas (5–10 min) ni cambios de ruta SPA,
+   * permitiendo reproducir la pista exacta de la Balotera en iPhone sin pedir ningún toque extra.
+   */
+  private tryPlayWebAudioFallback(mode: SequenceMode): Promise<boolean> {
+    if (typeof window === "undefined") return Promise.resolve(false);
+    const persistent = getOrCreatePersistentBank();
+    if (!persistent) return Promise.resolve(false);
+    const ctx = this.getOrCreateAudioContext(persistent);
+    if (!ctx || !persistent.gainNode) return Promise.resolve(false);
+
+    const attemptStart = async (): Promise<boolean> => {
+      try {
+        if (ctx.state === "suspended") {
+          await ctx.resume();
+        }
+        if (ctx.state !== "running") return false;
+
+        const buffer = await this.ensureDecodedBuffer(mode);
+        if (!buffer || !this.isSequenceActive || this.activeMode !== mode) {
+          return false;
+        }
+        // Si el elemento HTMLAudio ya logró arrancar mientras decodificábamos, no duplicar sonido
+        if (this.activeMasterEl && !this.activeMasterEl.paused && !this.activeMasterEl.ended) {
+          return true;
+        }
+
+        const totalDur =
+          mode === "balotas" ? BALOTAS_TIMELINE.TOTAL_DURATION : RULETA_TIMELINE.TOTAL_DURATION;
+        const offsetSec = Math.max(0, (performance.now() - this.wallStartMs) / 1000);
+        if (offsetSec >= Math.min(totalDur, buffer.duration) - 0.15) {
+          return false;
+        }
+
+        this.stopWebAudioSource();
+        this.pauseOthersExcept(null);
+
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        persistent.gainNode!.gain.value = this.isMuted ? 0 : 1;
+        src.connect(persistent.gainNode!);
+        src.onended = () => {
+          if (this.activeBufferSource === src) {
+            this.activeBufferSource = null;
+          }
+        };
+
+        this.activeBufferSource = src;
+        this.activeBufferStartCtxTime = ctx.currentTime;
+        this.activeBufferStartOffsetSec = offsetSec;
+        this.isAudioBlocked = false;
+        this.currentRunVoiceEmbedded = true;
+        src.start(0, offsetSec);
+
+        if (!this.isMuted) {
+          this.emitStatus("playing", "🔊 Sonido oficial en vivo (motor iPhone CoreAudio)");
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    return attemptStart();
+  }
+
+  /**
+   * DESBLOQUEO REAL Y SILENCIOSO PARA IPHONE (iOS Safari / WebKit AVPlayer + Web Audio CoreAudio):
+   * Se invoca automáticamente en CUALQUIER toque natural del usuario en toda la app.
+   * 1) Despierta `AudioContext` y pre-decodifica en segundo plano `master-balotas-v6.m4a` (no expira nunca en SPA).
+   * 2) Desbloquea UNA sola instancia `<audio>` por gesto (evita que iOS cancele `balotas` al llamar 3 `.play()` a la vez).
    */
   primeForIphone(): void {
     if (typeof window === "undefined") return;
@@ -260,61 +429,67 @@ class NativeDrawAudioEngine {
     const persistent = getOrCreatePersistentBank();
     if (!persistent) return;
 
-    // 1. Desbloquear AudioContext de WebKit con buffer silencioso de 1 muestra
+    // 1. Desbloquear AudioContext de WebKit con buffer silencioso de 1 muestra + pre-decodificar pista de balotas
     try {
-      const AudioCtxCtor =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtxCtor) {
-        if (!persistent.audioCtx) {
-          persistent.audioCtx = new AudioCtxCtor();
+      const ctx = this.getOrCreateAudioContext(persistent);
+      if (ctx) {
+        if (ctx.state === "suspended") {
+          void ctx.resume().then(() => {
+            if (ctx.state === "running") {
+              this.hasPrimedOnce = true;
+              void this.ensureDecodedBuffer("balotas");
+            }
+          }).catch(() => {});
+        } else if (ctx.state === "running") {
+          this.hasPrimedOnce = true;
+          void this.ensureDecodedBuffer("balotas");
         }
-        if (persistent.audioCtx.state === "suspended") {
-          void persistent.audioCtx.resume().catch(() => {});
-        }
-        const buf = persistent.audioCtx.createBuffer(1, 1, 22050);
-        const src = persistent.audioCtx.createBufferSource();
+        const buf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
         src.buffer = buf;
-        src.connect(persistent.audioCtx.destination);
+        src.connect(ctx.destination);
         src.start(0);
       }
     } catch {}
 
-    // 2. Desbloquear cada instancia persistente (<audio>) con play() síncrono silenciado
-    const targets: HTMLAudioElement[] = [persistent.balotas, persistent.voice, persistent.ruleta];
-    for (const el of targets) {
-      if (persistent.unlocked.has(el)) continue;
-      // No interrumpir si ya está sonando un sorteo activo
+    // 2. Desbloquear SOLO UNA instancia `<audio>` por gesto (prioridad: balotas -> voice -> ruleta)
+    // Llamar play() sobre múltiples `<audio>` simultáneamente hace que iOS AVPlayer aborte el primero.
+    const ordered: HTMLAudioElement[] = [persistent.balotas, persistent.voice, persistent.ruleta];
+    const nextToUnlock = ordered.find((el) => {
+      if (persistent.unlocked.has(el)) return false;
       if (this.isSequenceActive && el === this.activeMasterEl && !el.paused) {
         persistent.unlocked.add(el);
-        continue;
+        return false;
       }
-      try {
-        el.muted = true;
-        el.volume = 0.01;
-        const p = el.play();
-        if (p && typeof p.then === "function") {
-          p.then(() => {
-            persistent.unlocked.add(el);
-            this.hasPrimedOnce = true;
-            // Pausar solo si no arrancó una secuencia en estos milisegundos
-            if (!this.isSequenceActive || el !== this.activeMasterEl) {
-              try {
-                el.pause();
-                el.currentTime = 0;
-              } catch {}
-            }
-            el.muted = this.isMuted;
-            el.volume = 1.0;
-          }).catch(() => {
-            el.muted = this.isMuted;
-            el.volume = 1.0;
-          });
-        }
-      } catch {
-        el.muted = this.isMuted;
-        el.volume = 1.0;
+      return true;
+    });
+
+    if (!nextToUnlock) return;
+
+    try {
+      nextToUnlock.muted = true;
+      nextToUnlock.volume = 0.01;
+      const p = nextToUnlock.play();
+      if (p && typeof p.then === "function") {
+        p.then(() => {
+          persistent.unlocked.add(nextToUnlock);
+          this.hasPrimedOnce = true;
+          if (!this.isSequenceActive || nextToUnlock !== this.activeMasterEl) {
+            try {
+              nextToUnlock.pause();
+              nextToUnlock.currentTime = 0;
+            } catch {}
+          }
+          nextToUnlock.muted = this.isMuted;
+          nextToUnlock.volume = 1.0;
+        }).catch(() => {
+          nextToUnlock.muted = this.isMuted;
+          nextToUnlock.volume = 1.0;
+        });
       }
+    } catch {
+      nextToUnlock.muted = this.isMuted;
+      nextToUnlock.volume = 1.0;
     }
   }
 
@@ -358,6 +533,7 @@ class NativeDrawAudioEngine {
   resumeSequenceAt(mode: SequenceMode, offsetSec: number): void {
     if (typeof window === "undefined") return;
     forceApplePlaybackAudioSession();
+    this.stopWebAudioSource();
 
     const safeOffset = Math.max(0, offsetSec);
     const now = performance.now();
@@ -383,6 +559,14 @@ class NativeDrawAudioEngine {
     el.muted = this.isMuted;
     el.volume = 1.0;
 
+    const handleFallbackChain = () => {
+      void this.tryPlayWebAudioFallback(mode).then((started) => {
+        if (!started) {
+          this.armAutoplayBlockedUnlock();
+        }
+      });
+    };
+
     try {
       const p = el.play();
       this.pauseOthersExcept(el);
@@ -402,27 +586,30 @@ class NativeDrawAudioEngine {
             this.emitStatus("playing", "🔊 Sorteo oficial en vivo con sonido sincronizado");
           }
         }).catch(() => {
-          this.armAutoplayBlockedUnlock();
+          handleFallbackChain();
         });
       }
     } catch {
-      this.armAutoplayBlockedUnlock();
+      handleFallbackChain();
     }
   }
 
   private armAutoplayBlockedUnlock(): void {
     if (typeof window === "undefined" || !this.isSequenceActive) return;
+    if (this.activeBufferSource) return;
     this.isAudioBlocked = true;
     this.emitStatus(
       "blocked",
       "🔊 Toca cualquier parte de la pantalla para activar el sonido en vivo sincronizado"
     );
     const unlockOnce = () => {
+      window.removeEventListener("touchend", unlockOnce);
       window.removeEventListener("pointerdown", unlockOnce);
       window.removeEventListener("touchstart", unlockOnce);
       window.removeEventListener("click", unlockOnce);
       this.resumeBlockedPlayback();
     };
+    window.addEventListener("touchend", unlockOnce, { once: true });
     window.addEventListener("pointerdown", unlockOnce, { once: true });
     window.addEventListener("touchstart", unlockOnce, { once: true });
     window.addEventListener("click", unlockOnce, { once: true });
@@ -440,6 +627,16 @@ class NativeDrawAudioEngine {
 
     forceApplePlaybackAudioSession();
     this.isMuted = false;
+    const persistent = getOrCreatePersistentBank();
+    if (persistent) {
+      const ctx = this.getOrCreateAudioContext(persistent);
+      if (ctx && ctx.state === "suspended") {
+        void ctx.resume().catch(() => {});
+      }
+      if (persistent.gainNode) {
+        persistent.gainNode.gain.value = 1;
+      }
+    }
 
     const primarySrc =
       this.activeMode === "balotas" ? AUDIO_SOURCES.balotasPrimary : AUDIO_SOURCES.ruletaPrimary;
@@ -457,9 +654,9 @@ class NativeDrawAudioEngine {
       this.pauseOthersExcept(el);
       if (p && typeof p.then === "function") {
         p.then(() => {
+          this.stopWebAudioSource();
           this.isAudioBlocked = false;
           this.currentRunVoiceEmbedded = true;
-          const persistent = getOrCreatePersistentBank();
           persistent?.unlocked.add(el);
           const latestSec = Math.max(0, (performance.now() - this.wallStartMs) / 1000);
           if (latestSec > 0.3 && latestSec < totalDur - 0.2) {
@@ -468,9 +665,13 @@ class NativeDrawAudioEngine {
             } catch {}
           }
           this.emitStatus("playing", "🔊 Sonido oficial sincronizado en vivo");
-        }).catch(() => {});
+        }).catch(() => {
+          void this.tryPlayWebAudioFallback(this.activeMode);
+        });
       }
-    } catch {}
+    } catch {
+      void this.tryPlayWebAudioFallback(this.activeMode);
+    }
   }
 
   playQuickSoundCheck(): void {
@@ -516,6 +717,7 @@ class NativeDrawAudioEngine {
   startFullSequence(mode: SequenceMode): void {
     if (typeof window === "undefined") return;
     forceApplePlaybackAudioSession();
+    this.stopWebAudioSource();
 
     const now = performance.now();
     this.activeMode = mode;
@@ -551,6 +753,20 @@ class NativeDrawAudioEngine {
       } catch {}
     }
 
+    const handleBlockedOrError = (err: unknown) => {
+      this.currentRunVoiceEmbedded = false;
+      void this.tryPlayWebAudioFallback(mode).then((started) => {
+        if (started) return;
+        const errName = (err as { name?: string })?.name || "";
+        if (errName === "NotAllowedError") {
+          this.armAutoplayBlockedUnlock();
+        } else {
+          this.handleFallbackOrReportError(el, fallbackSrc, "playing", err);
+          this.armAutoplayBlockedUnlock();
+        }
+      });
+    };
+
     try {
       const p = el.play();
       this.pauseOthersExcept(el);
@@ -565,20 +781,11 @@ class NativeDrawAudioEngine {
             this.emitStatus("playing", "🔊 Sonido oficial en vivo (compatible con Modo Silencio en iPhone)");
           }
         }).catch((err) => {
-          this.currentRunVoiceEmbedded = false;
-          const errName = (err as { name?: string })?.name || "";
-          if (errName === "NotAllowedError") {
-            this.armAutoplayBlockedUnlock();
-          } else {
-            this.handleFallbackOrReportError(el, fallbackSrc, "playing", err);
-            this.armAutoplayBlockedUnlock();
-          }
+          handleBlockedOrError(err);
         });
       }
     } catch (err) {
-      this.currentRunVoiceEmbedded = false;
-      this.handleFallbackOrReportError(el, fallbackSrc, "playing", err);
-      this.armAutoplayBlockedUnlock();
+      handleBlockedOrError(err);
     }
   }
 
@@ -674,6 +881,19 @@ class NativeDrawAudioEngine {
     if (!this.isSequenceActive) return 0;
     const now = performance.now();
     const wallElapsedSec = Math.max(0, (now - this.wallStartMs) / 1000);
+    const persistent = getOrCreatePersistentBank();
+
+    if (this.activeBufferSource && persistent?.audioCtx && persistent.audioCtx.state === "running") {
+      const ctxElapsed =
+        this.activeBufferStartOffsetSec +
+        Math.max(0, persistent.audioCtx.currentTime - this.activeBufferStartCtxTime);
+      if (Math.abs(ctxElapsed - wallElapsedSec) < 0.65) {
+        this.lastAudioTimeSec = ctxElapsed;
+        this.lastAudioSampleWallMs = now;
+        return ctxElapsed;
+      }
+    }
+
     const el = this.activeMasterEl;
 
     if (el) {
@@ -699,6 +919,9 @@ class NativeDrawAudioEngine {
   }
 
   didCurrentRunEmbedVoice(): boolean {
+    if (this.activeBufferSource && this.currentRunVoiceEmbedded) {
+      return true;
+    }
     const el = this.activeMasterEl;
     if (!el) return false;
     return this.currentRunVoiceEmbedded && (!el.paused || el.ended);
@@ -708,6 +931,7 @@ class NativeDrawAudioEngine {
     this.isSequenceActive = false;
     this.isAudioBlocked = false;
     this.activeMasterEl = null;
+    this.stopWebAudioSource();
     this.wallStartMs = 0;
     this.lastAudioTimeSec = 0;
     this.currentRunVoiceEmbedded = false;
@@ -718,6 +942,9 @@ class NativeDrawAudioEngine {
   toggleMute(): boolean {
     this.isMuted = !this.isMuted;
     const persistent = getOrCreatePersistentBank();
+    if (persistent?.gainNode) {
+      persistent.gainNode.gain.value = this.isMuted ? 0 : 1;
+    }
     const all = persistent
       ? [persistent.balotas, persistent.ruleta, persistent.test, persistent.voice]
       : [this.bank.balotas, this.bank.ruleta, this.bank.test, this.bank.voice];
@@ -728,9 +955,13 @@ class NativeDrawAudioEngine {
     }
     if (this.isMuted) {
       this.emitStatus("idle", "");
-    } else if (this.isSequenceActive && (this.isAudioBlocked || this.activeMasterEl?.paused)) {
+    } else if (
+      this.isSequenceActive &&
+      !this.activeBufferSource &&
+      (this.isAudioBlocked || this.activeMasterEl?.paused)
+    ) {
       this.resumeBlockedPlayback();
-    } else if (this.activeMasterEl && !this.activeMasterEl.paused) {
+    } else if (this.activeBufferSource || (this.activeMasterEl && !this.activeMasterEl.paused)) {
       this.emitStatus("playing", "🔊 Sonido oficial en vivo");
     }
     return this.isMuted;

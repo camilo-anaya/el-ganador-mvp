@@ -6,14 +6,18 @@ import { Capacitor } from "@capacitor/core";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import { App as CapApp } from "@capacitor/app";
 import { Keyboard } from "@capacitor/keyboard";
+import { drawAudio } from "@/lib/draw-engine/audio";
 
 export function NativeAppBridge() {
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    // Solo se ejecuta en dispositivo móvil nativo real (Android / iOS), nunca en navegador web
     if (typeof window === "undefined") return;
+    // Desbloqueo silencioso global de audio iPhone/Android en el primer toque natural en CUALQUIER pantalla
+    drawAudio.installGlobalSilentAudioPriming();
+
+    // Lo siguiente solo se ejecuta en dispositivo móvil nativo real (Android / iOS), nunca en navegador web
     if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() === "web") return;
 
     // 1. Mantener barra de estado sincronizada sin invadir el contenido (igual a capacitor.config.ts)
