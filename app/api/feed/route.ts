@@ -1,6 +1,7 @@
 // src/app/api/feed/route.ts
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
+import { isRaffleConcludedByDrawDay } from '@/lib/raffleLifecycle';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -16,7 +17,22 @@ export async function GET() {
       .order('created_at', { ascending: false });
 
     if (!error && Array.isArray(data)) {
-      supabaseRaffles = data.map((r: any) => {
+      const expiredIds: string[] = [];
+      const activeRows = data.filter((r: any) => {
+        const concluded = isRaffleConcludedByDrawDay(r);
+        if (concluded && r?.id && String(r.status || '').toLowerCase() !== 'concluded' && String(r.status || '').toLowerCase() !== 'deleted') {
+          expiredIds.push(String(r.id));
+        }
+        return !concluded;
+      });
+      if (expiredIds.length > 0) {
+        void supabase
+          .from('raffles')
+          .update({ status: 'concluded' })
+          .in('id', expiredIds)
+          .then(() => undefined, () => undefined);
+      }
+      supabaseRaffles = activeRows.map((r: any) => {
         const price = Number(r.ticket_price || 25000);
         const total = Number(r.total_tickets || 1000);
         let img = '/galeria-premios-el-ganador-realista.jpg';
@@ -47,6 +63,8 @@ export async function GET() {
           radicado_number: r.radicado_number,
           resolution_pdf_url: r.resolution_pdf_url,
           payment_receipt_url: r.payment_receipt_url,
+          draw_date: r.draw_date || null,
+          drawDate: r.draw_date || null,
           status: r.status,
           legalVerified: true,
         };

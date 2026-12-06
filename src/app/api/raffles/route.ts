@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
+import { isRaffleConcludedByDrawDay } from '@/lib/raffleLifecycle';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -186,6 +187,8 @@ function mapSupabaseRaffle(r: any) {
     radicado_number: r.radicado_number,
     resolution_pdf_url: r.resolution_pdf_url,
     payment_receipt_url: r.payment_receipt_url,
+    draw_date: r.draw_date || null,
+    drawDate: r.draw_date || null,
     status: r.status,
     legalVerified: true,
   };
@@ -232,16 +235,33 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: false, message: 'Rifa no encontrada' }, { status: 404 });
   }
 
-  // Si no se pasa ID, retornar lista combinada de Supabase + catálogo
+  // Si no se pasa ID, retornar lista combinada de Supabase + catálogo (excluyendo rifas no-demo cuyo día de sorteo ya llegó)
   try {
     const { data: dbRaffles, error } = await supabase
       .from('raffles')
       .select('*')
       .order('created_at', { ascending: false });
 
-    const mappedDb = (!error && Array.isArray(dbRaffles))
-      ? dbRaffles.map(mapSupabaseRaffle)
-      : [];
+    const allDb = (!error && Array.isArray(dbRaffles)) ? dbRaffles : [];
+    const expiredIds: string[] = [];
+    const activeDb = allDb.filter((r: any) => {
+      const concluded = isRaffleConcludedByDrawDay(r);
+      if (concluded && r?.id && String(r.status || '').toLowerCase() !== 'concluded' && String(r.status || '').toLowerCase() !== 'deleted') {
+        expiredIds.push(String(r.id));
+      }
+      return !concluded;
+    });
+
+    // Marcar en segundo plano como concluidas las rifas no-demo que alcanzaron su día de sorteo
+    if (expiredIds.length > 0) {
+      void supabase
+        .from('raffles')
+        .update({ status: 'concluded' })
+        .in('id', expiredIds)
+        .then(() => undefined, () => undefined);
+    }
+
+    const mappedDb = activeDb.map(mapSupabaseRaffle);
 
     const existingIds = new Set(mappedDb.map((r) => r.id));
     const all = [...mappedDb, ...DEFAULT_CATALOG_RAFFLES.filter((r) => !existingIds.has(r.id))];
@@ -249,5 +269,35 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: true, raffles: all });
   } catch (e) {
     return NextResponse.json({ ok: true, raffles: DEFAULT_CATALOG_RAFFLES });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const id = (searchParams.get('id') || '').trim();
+    if (!id) {
+      return NextResponse.json({ ok: false, error: 'Falta el ID de la rifa a borrar.' }, { status: 400 });
+    }
+
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+    try {
+      if (isUuid) {
+        const del = await supabase.from('raffles').delete().eq('id', id);
+        if (del.error) {
+          await supabase.from('raffles').update({ status: 'deleted' }).eq('id', id);
+        }
+      } else {
+        const del = await supabase.from('raffles').delete().eq('radicado_number', id);
+        if (del.error) {
+          await supabase.from('raffles').update({ status: 'deleted' }).eq('radicado_number', id);
+        }
+      }
+    } catch {}
+
+    return NextResponse.json({ ok: true, deletedId: id, message: 'Rifa eliminada de la vitrina.' });
+  } catch (err) {
+    console.error('DELETE /api/raffles error:', err);
+    return NextResponse.json({ ok: false, error: 'Error eliminando la rifa.' }, { status: 500 });
   }
 }

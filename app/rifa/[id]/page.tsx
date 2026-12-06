@@ -99,6 +99,8 @@ export default function LiveDemoRaffleRoomPage() {
   const [timerChoiceMins, setTimerChoiceMins] = useState<number>(5);
   const [schedulingTimer, setSchedulingTimer] = useState<boolean>(false);
   const [resettingRaffle, setResettingRaffle] = useState<boolean>(false);
+  const [deletingRaffle, setDeletingRaffle] = useState<boolean>(false);
+  const [confirmDeleteRaffle, setConfirmDeleteRaffle] = useState<boolean>(false);
   const [resetToast, setResetToast] = useState<string>('');
   const [notifPerm, setNotifPerm] = useState<string>('default');
   const [autoLaunchingNotice, setAutoLaunchingNotice] = useState<boolean>(false);
@@ -605,6 +607,50 @@ export default function LiveDemoRaffleRoomPage() {
     }
   };
 
+  const handleDeleteDemoRaffle = async () => {
+    if (!raffle || deletingRaffle) return;
+    if (!confirmDeleteRaffle) {
+      setConfirmDeleteRaffle(true);
+      setTimeout(() => setConfirmDeleteRaffle(false), 6000);
+      return;
+    }
+    setDeletingRaffle(true);
+    setFeedbackErr('');
+    try {
+      const res = await fetch(`/api/demo-raffle/${encodeURIComponent(raffleId)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setFeedbackErr(data.error || 'No pudimos eliminar la rifa.');
+        setDeletingRaffle(false);
+        setConfirmDeleteRaffle(false);
+        return;
+      }
+      try {
+        localStorage.removeItem(`elganador_demo_ticket_${raffleId}`);
+        for (const key of ['elganador_custom_raffles', 'elganador_raffles_list']) {
+          const raw = localStorage.getItem(key);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              localStorage.setItem(
+                key,
+                JSON.stringify(parsed.filter((item: { id?: string }) => String(item?.id || '') !== String(raffleId)))
+              );
+            }
+          }
+        }
+        window.dispatchEvent(new Event('elganador_raffles_updated'));
+      } catch {}
+      router.push('/');
+    } catch {
+      setFeedbackErr('Error de conexión eliminando la rifa.');
+      setDeletingRaffle(false);
+      setConfirmDeleteRaffle(false);
+    }
+  };
+
   const handleResetDemo = async (withTimerMins = 0) => {
     if (!raffle || resettingRaffle) return;
     setResettingRaffle(true);
@@ -1029,6 +1075,30 @@ export default function LiveDemoRaffleRoomPage() {
                 }}
               >
                 📱 {showQr ? 'Ocultar QR' : 'Ver QR'}
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                disabled={deletingRaffle}
+                onClick={handleDeleteDemoRaffle}
+                style={{
+                  padding: '7px 12px',
+                  borderRadius: '10px',
+                  border: confirmDeleteRaffle ? '1.5px solid #ef4444' : `1px solid ${isDark ? 'rgba(239,68,68,0.45)' : '#fecaca'}`,
+                  background: confirmDeleteRaffle ? '#ef4444' : isDark ? 'rgba(239,68,68,0.12)' : '#fef2f2',
+                  color: confirmDeleteRaffle ? '#ffffff' : isDark ? '#fca5a5' : '#b91c1c',
+                  fontWeight: 800,
+                  fontSize: '11.5px',
+                  cursor: deletingRaffle ? 'wait' : 'pointer',
+                }}
+              >
+                {deletingRaffle
+                  ? '⏳ Borrando rifa...'
+                  : confirmDeleteRaffle
+                  ? '⚠️ Toca de nuevo para confirmar borrado'
+                  : '🗑️ Borrar Rifa Manualmente'}
               </button>
             </div>
 

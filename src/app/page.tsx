@@ -26,6 +26,7 @@ import {
 } from '@/lib/storyStorage';
 import { performLogout } from '@/lib/logout';
 import { readSurface } from '@/lib/auth-role';
+import { isDemoRaffleItem, isRaffleConcludedByDrawDay } from '@/lib/raffleLifecycle';
 import {
   getWonPrizes,
   markWonPrizesAsRead,
@@ -770,6 +771,7 @@ export default function CompactWhiteMarketplacePage() {
   const [activeStoriesList, setActiveStoriesList] = useState<MerchantStory[]>(MERCHANT_STORIES);
   const [customRaffles, setCustomRaffles] = useState<CompactRaffleItem[]>([]);
   const [cloudDemoRaffles, setCloudDemoRaffles] = useState<CompactRaffleItem[]>([]);
+  const [cloudDemoLoaded, setCloudDemoLoaded] = useState<boolean>(false);
 
   // Sincronizar rifas demo en vivo desde la nube (/api/demo-raffle) para que aparezcan en todos los teléfonos
   useEffect(() => {
@@ -815,6 +817,7 @@ export default function CompactWhiteMarketplacePage() {
           };
         });
         setCloudDemoRaffles(mapped);
+        setCloudDemoLoaded(true);
       } catch {}
     };
     loadCloudDemoRaffles();
@@ -846,15 +849,15 @@ export default function CompactWhiteMarketplacePage() {
         const parsedCustom = rawCustom ? JSON.parse(rawCustom) : [];
         const parsedList = rawList ? JSON.parse(rawList) : [];
 
-        // Limpiar automáticamente cualquier rifa de prueba no deseada del almacenamiento local
-        const filteredCustom = (Array.isArray(parsedCustom) ? parsedCustom : []).filter(
-          (item: { title?: string }) =>
-            !item.title?.toLowerCase().includes('dormil') && !item.title?.toLowerCase().includes('perro')
-        );
-        const filteredList = (Array.isArray(parsedList) ? parsedList : []).filter(
-          (item: { title?: string }) =>
-            !item.title?.toLowerCase().includes('dormil') && !item.title?.toLowerCase().includes('perro')
-        );
+        // Limpiar automáticamente cualquier rifa de prueba no deseada o rifas oficiales cuyo día de sorteo ya llegó (sin tocar demos)
+        const shouldKeepLocalRaffle = (item: any) => {
+          const titleLow = String(item?.title || '').toLowerCase();
+          if (titleLow.includes('dormil') || titleLow.includes('perro')) return false;
+          if (isRaffleConcludedByDrawDay(item)) return false;
+          return true;
+        };
+        const filteredCustom = (Array.isArray(parsedCustom) ? parsedCustom : []).filter(shouldKeepLocalRaffle);
+        const filteredList = (Array.isArray(parsedList) ? parsedList : []).filter(shouldKeepLocalRaffle);
         if (filteredCustom.length !== parsedCustom.length) {
           localStorage.setItem('elganador_custom_raffles', JSON.stringify(filteredCustom));
         }
@@ -1443,9 +1446,16 @@ export default function CompactWhiteMarketplacePage() {
   }, [refreshNow]);
 
   const liveRoomsList = feed?.liveRooms ?? LIVE_MINI_ROOMS;
-  const apiRaffles = feed?.raffles ?? [];
+  const apiRaffles = (feed?.raffles ?? []).filter((r: any) => !isRaffleConcludedByDrawDay(r));
   const cloudDemoIds = new Set(cloudDemoRaffles.map((r) => r.id));
-  const dedupedCustom = customRaffles.filter((r) => !cloudDemoIds.has(r.id));
+  const dedupedCustom = customRaffles.filter((r) => {
+    if (cloudDemoIds.has(r.id)) return false;
+    // Si una rifa demo fue borrada en la nube, no resucitarla desde localStorage
+    if (isDemoRaffleItem(r) && cloudDemoLoaded) return false;
+    // Las rifas no-demo cuyo día de sorteo llegó se retiran automáticamente de la vitrina
+    if (isRaffleConcludedByDrawDay(r)) return false;
+    return true;
+  });
   const existingIds = new Set([
     ...cloudDemoRaffles.map((r) => r.id),
     ...dedupedCustom.map((r) => r.id),

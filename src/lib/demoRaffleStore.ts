@@ -25,6 +25,7 @@ export interface StoredDemoRaffle {
   startedAtEpochMs: number | null;
   createdAt: string;
   soldCount?: number;
+  deleted?: boolean;
 }
 
 export interface StoredDemoTicket {
@@ -42,7 +43,7 @@ export interface StoredDemoTicket {
 }
 
 interface StoredStateEvent {
-  action: "schedule" | "reset";
+  action: "schedule" | "reset" | "delete";
   round: number;
   scheduledDrawAtMs: number | null;
   createdAt: string;
@@ -297,6 +298,22 @@ async function loadCloudRaffleState(
       true
     );
     if (latestState) {
+      if (latestState.action === "delete") {
+        return {
+          ...base,
+          round: Math.max(1, Number(latestState.round) || 1),
+          scheduledDrawAtMs: null,
+          status: "open",
+          winnerNumber: null,
+          winnerName: null,
+          winnerPhone: null,
+          eligibleHash: null,
+          actaHash: null,
+          drawnAt: null,
+          startedAtEpochMs: null,
+          deleted: true,
+        };
+      }
       currentRound = Math.max(1, Number(latestState.round) || 1);
       scheduledDrawAtMs =
         typeof latestState.scheduledDrawAtMs === "number" ? latestState.scheduledDrawAtMs : null;
@@ -492,6 +509,7 @@ export async function listDemoRaffles(): Promise<StoredDemoRaffle[]> {
           );
           if (!base) return null;
           const current = await loadCloudRaffleState(cfg, base);
+          if (current.deleted) return null;
           const ticketFiles = await storageList(
             cfg,
             ticketFolderForRound(current.id, current.round),
@@ -587,6 +605,7 @@ export async function getDemoRaffleWithTickets(
     );
     if (base) {
       let raffle = await loadCloudRaffleState(cfg, base);
+      if (raffle.deleted) return null;
       const tickets = await loadCloudTickets(cfg, cleanId, raffle.round);
       raffle.soldCount = tickets.length;
 
@@ -1044,4 +1063,46 @@ export async function executeOrResetDemoDraw(input: {
     drawnAt: nowIso,
     startedAtEpochMs,
   };
+}
+
+/**
+ * Borra manualmente una rifa demo publicada (tombstone inmutable en nube + borrado SQL si aplica).
+ * Las rifas demo jamás se borran solas por fecha; únicamente cuando el usuario lo acciona manualmente.
+ */
+export async function deleteDemoRaffle(
+  raffleId: string
+): Promise<{ ok: true; deletedId: string } | { ok: false; status: number; error: string }> {
+  const cleanId = raffleId.trim();
+  if (!cleanId) {
+    return { ok: false, status: 400, error: "ID de rifa inválido." };
+  }
+
+  const cfg = getSupabaseStorageConfig();
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+
+  if (cfg) {
+    const tombstone: StoredStateEvent = {
+      action: "delete",
+      round: 9999,
+      scheduledDrawAtMs: null,
+      createdAt: nowIso,
+    };
+    const evPath = `${PREFIX_ROOT}/draws/${cleanId}/state_${String(nowMs).padStart(15, "0")}_${randomBytes(3).toString("hex")}.json`;
+    const up = await storageInsert(cfg, evPath, JSON.stringify(tombstone), "application/json");
+    if (!up.ok) {
+      return { ok: false, status: 500, error: "No pudimos eliminar la rifa en la nube." };
+    }
+    immutableJsonCache.set(evPath, tombstone);
+  }
+
+  if (hasRealPostgresUrl()) {
+    try {
+      await ensureSqlTables();
+      await query(`DELETE FROM demo_live_tickets WHERE raffle_id = $1`, [cleanId]);
+      await query(`DELETE FROM demo_live_raffles WHERE id = $1`, [cleanId]);
+    } catch {}
+  }
+
+  return { ok: true, deletedId: cleanId };
 }

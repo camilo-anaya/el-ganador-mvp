@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   claimDemoTickets,
+  deleteDemoRaffle,
   executeOrResetDemoDraw,
   getDemoRaffleWithTickets,
 } from "../../../../lib/demoRaffleStore";
@@ -171,5 +172,30 @@ export async function PUT(
   } catch (err) {
     console.error("PUT /api/demo-raffle/[id] error:", err);
     return NextResponse.json({ error: "Error actualizando el sorteo en vivo." }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const cleanId = (id || "").trim();
+    if (!cleanId) {
+      return NextResponse.json({ error: "Falta el ID de la rifa." }, { status: 400 });
+    }
+    const result = await deleteDemoRaffle(cleanId);
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
+    }
+    return NextResponse.json({
+      ok: true,
+      deletedId: result.deletedId,
+      message: "Rifa eliminada correctamente de la vitrina.",
+    });
+  } catch (err) {
+    console.error("DELETE /api/demo-raffle/[id] error:", err);
+    return NextResponse.json({ error: "Error eliminando la rifa." }, { status: 500 });
   }
 }

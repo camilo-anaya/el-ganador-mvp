@@ -17,6 +17,7 @@ import { useTheme } from '@/context/ThemeContext';
 import Formulario8Modal from '@/components/Formulario8Modal';
 import StoryCreatorModal from '@/components/StoryCreatorModal';
 import { prepareStoryMedia, saveCustomStory, type StoredStory } from '@/lib/storyStorage';
+import { isDemoRaffleItem, isRaffleConcludedByDrawDay } from '@/lib/raffleLifecycle';
 
 function PanelEmpresarioContent() {
   const router = useRouter();
@@ -246,6 +247,8 @@ function PanelEmpresarioContent() {
   const [createdRaffleSlug, setCreatedRaffleSlug] = useState<string | null>(null);
   const [showColjuegosGuide, setShowColjuegosGuide] = useState<boolean>(false);
   const [myRaffles, setMyRaffles] = useState<any[]>([]);
+  const [confirmDeleteRaffleId, setConfirmDeleteRaffleId] = useState<string | null>(null);
+  const [deletingRaffleId, setDeletingRaffleId] = useState<string | null>(null);
   const [legalMode, setLegalMode] = useState<'ai_secretary' | 'manual'>('ai_secretary');
   const [mandatoAccepted, setMandatoAccepted] = useState(true);
   const [emailTemplateCopied, setEmailTemplateCopied] = useState(false);
@@ -380,6 +383,55 @@ function PanelEmpresarioContent() {
     notifyEmail,
     isAuthorized,
   ]);
+
+  // Borrado manual de una rifa publicada (en servidor/nube y vitrina local)
+  const handleDeletePublishedRaffle = async (raf: any) => {
+    const targetId = String(raf?.id || raf?.radicado_number || '').trim();
+    if (!targetId || deletingRaffleId) return;
+    if (confirmDeleteRaffleId !== targetId) {
+      setConfirmDeleteRaffleId(targetId);
+      setTimeout(() => {
+        setConfirmDeleteRaffleId((curr) => (curr === targetId ? null : curr));
+      }, 6000);
+      return;
+    }
+
+    setDeletingRaffleId(targetId);
+    try {
+      if (isDemoRaffleItem(raf)) {
+        await fetch(`/api/demo-raffle/${encodeURIComponent(targetId)}`, { method: 'DELETE' }).catch(() => {});
+      } else {
+        await fetch(`/api/raffles?id=${encodeURIComponent(targetId)}`, { method: 'DELETE' }).catch(() => {});
+      }
+      for (const storageKey of ['elganador_custom_raffles', 'elganador_raffles_list']) {
+        try {
+          const raw = localStorage.getItem(storageKey);
+          if (raw) {
+            const arr = JSON.parse(raw);
+            if (Array.isArray(arr)) {
+              const next = arr.filter(
+                (item: any) =>
+                  String(item?.id || '') !== targetId &&
+                  String(item?.radicado_number || '') !== targetId
+              );
+              localStorage.setItem(storageKey, JSON.stringify(next));
+            }
+          }
+        } catch {}
+      }
+      setMyRaffles((prev) =>
+        prev.filter(
+          (item: any) =>
+            String(item?.id || '') !== targetId &&
+            String(item?.radicado_number || '') !== targetId
+        )
+      );
+      window.dispatchEvent(new Event('elganador_raffles_updated'));
+    } finally {
+      setDeletingRaffleId(null);
+      setConfirmDeleteRaffleId(null);
+    }
+  };
 
   // Manejador para Borrar Empresa y Datos Permanentemente
   const handleDeleteBusiness = async () => {
@@ -3688,7 +3740,9 @@ Atentamente, [Nombre y Teléfono]."`}
                 ) : (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
                     {myRaffles.map((raf: any, idx: number) => {
-                      const isPendingVoucher = raf.status === 'pendiente_voucher';
+                      const rafKey = String(raf.id || raf.radicado_number || `raffle-${idx}`);
+                      const isConcluded = isRaffleConcludedByDrawDay(raf);
+                      const isPendingVoucher = !isConcluded && raf.status === 'pendiente_voucher';
                       const isPendingColjuegos = raf.status === 'en_tramite_coljuegos' || (!isPendingVoucher && raf.radicado_number && raf.radicado_number.startsWith('SOL-'));
                       const isApproved = raf.status === 'active';
                       return (
@@ -3719,7 +3773,7 @@ Atentamente, [Nombre y Teléfono]."`}
                                 color: '#ffffff',
                               }}
                             >
-                              {isPendingVoucher ? '⏳ En Confirmación (Subir Voucher)' : isPendingColjuegos ? '⏳ Espera Coljuegos (15-30 Días)' : '✓ Activa en Vitrina'}
+                              {isConcluded ? '🏁 Concluida (Retirada de Vitrina)' : isPendingVoucher ? '⏳ En Confirmación (Subir Voucher)' : isPendingColjuegos ? '⏳ Espera Coljuegos (15-30 Días)' : '✓ Activa en Vitrina'}
                             </span>
                             <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#007AFF' }}>
                               {raf.radicado_number || raf.legalRadicado || 'En Trámite'}
@@ -3835,6 +3889,7 @@ Atentamente, [Nombre y Teléfono]."`}
                             >
                               🎱 Sala 3D
                             </Link>
+                            <button type="button" disabled={deletingRaffleId === rafKey} onClick={() => void handleDeletePublishedRaffle(raf)} style={{ flex: 1, textAlign: 'center', padding: '8px', borderRadius: '8px', background: confirmDeleteRaffleId === rafKey ? '#ef4444' : isDark ? 'rgba(239, 68, 68, 0.14)' : '#fef2f2', color: confirmDeleteRaffleId === rafKey ? '#ffffff' : '#dc2626', fontSize: '0.78rem', fontWeight: 800, border: confirmDeleteRaffleId === rafKey ? '1.5px solid #ef4444' : '1px solid rgba(239, 68, 68, 0.4)', cursor: deletingRaffleId === rafKey ? 'wait' : 'pointer', minWidth: '105px' }}>{deletingRaffleId === rafKey ? '⏳ Borrando...' : confirmDeleteRaffleId === rafKey ? '⚠️ Confirmar Borrar' : '🗑️ Borrar Rifa'}</button>
                           </div>
 
                           <button
