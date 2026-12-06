@@ -8,8 +8,9 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 const SURFACE_COOKIE = 'elganador_surface';
 const VIP_ACCESS_COOKIE = 'elganador_vip_access';
+const VIP_COOKIE_VERSION = 'v2';
 const MAINTENANCE_ENABLED = process.env.MAINTENANCE_MODE !== 'false';
-const VIP_ACCESS_CODE = (process.env.VIP_ACCESS_CODE || 'elganador2026').trim().toLowerCase();
+const VIP_ACCESS_CODE = (process.env.VIP_ACCESS_CODE || 'elganador2026777').trim().toLowerCase();
 
 /** Rutas que pertenecen SOLO a la superficie cliente privada. */
 const CLIENT_ONLY_PREFIXES = [
@@ -59,7 +60,7 @@ export function middleware(req: NextRequest) {
           target.pathname = '/';
         }
         const res = NextResponse.redirect(target);
-        res.cookies.set(VIP_ACCESS_COOKIE, '1', {
+        res.cookies.set(VIP_ACCESS_COOKIE, VIP_COOKIE_VERSION, {
           httpOnly: true,
           sameSite: 'lax',
           secure: req.nextUrl.protocol === 'https:' || process.env.VERCEL === '1',
@@ -77,7 +78,7 @@ export function middleware(req: NextRequest) {
       return res;
     }
 
-    const hasVipAccess = req.cookies.get(VIP_ACCESS_COOKIE)?.value === '1';
+    const hasVipAccess = req.cookies.get(VIP_ACCESS_COOKIE)?.value === VIP_COOKIE_VERSION;
 
     if (!hasVipAccess) {
       if (pathname === '/mantenimiento') {
