@@ -424,7 +424,7 @@ export default function LiveDemoRaffleRoomPage() {
   const shareUrl =
     typeof window !== 'undefined'
       ? `${window.location.origin}/rifa/${raffleId}`
-      : `https://el-ganador-mvp.vercel.app/rifa/${raffleId}`;
+      : `https://www.elganador.com.co/rifa/${raffleId}`;
 
   const toggleNumber = (num: number) => {
     if (takenMap.has(num) || raffle?.status === 'drawn') return;

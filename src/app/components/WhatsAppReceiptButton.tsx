@@ -37,7 +37,7 @@ export default function WhatsAppReceiptButton({
 🔢 *Tus Balotas Oficiales:* ${formattedNumbers}
 ${formattedAmount ? `💰 *Valor Pagado:* ${formattedAmount}\n` : ""}${reference ? `🛡️ *Referencia Wompi:* ${reference}\n` : ""}${drawDate ? `📅 *Fecha del Juego:* ${drawDate}\n` : ""}${buyerName ? `👤 *Titular:* ${buyerName}\n` : ""}━━━━━━━━━━━━━━━━━━━━━━━━━━
 🔴 *Transmisión en Vivo:*
-https://el-ganador-mvp.vercel.app/sorteo-en-vivo
+https://www.elganador.com.co/sorteo-en-vivo
 
 *Operación regulada bajo la Ley 643 de 2001. ¡Mucha suerte! 🍀*`
     : `🎟️ *¡Ya tengo mis números de la suerte en El Ganador!* 🍀
@@ -45,7 +45,7 @@ Sorteo: *${drawTitle}*
 Mis balotas: *${formattedNumbers}*
 
 ¿Te animas a participar? Consigue tus números aquí antes de que se agoten:
-https://el-ganador-mvp.vercel.app`;
+https://www.elganador.com.co`;
 
   const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(receiptMessage)}`;
 

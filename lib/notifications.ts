@@ -21,7 +21,7 @@ export interface TicketNotificationData {
  * Genera el enlace directo para enviar o compartir las balotas oficiales compradas por WhatsApp.
  */
 export function buildWhatsAppTicketUrl(data: TicketNotificationData): string {
-  const liveUrl = data.liveUrl || "https://el-ganador-mvp.vercel.app/sorteo-en-vivo";
+  const liveUrl = data.liveUrl || "https://www.elganador.com.co/sorteo-en-vivo";
   const formattedNumbers = data.ticketNumbers.map((n) => `#${n}`).join(", ");
   const formattedAmount = `$${data.totalAmount.toLocaleString("es-CO")} COP`;
 
@@ -47,7 +47,7 @@ export function buildWhatsAppTicketUrl(data: TicketNotificationData): string {
 /**
  * Genera el enlace directo para compartir el recordatorio previo al sorteo en vivo.
  */
-export function buildWhatsAppReminderUrl(drawTitle: string, liveUrl: string = "https://el-ganador-mvp.vercel.app/sorteo-en-vivo"): string {
+export function buildWhatsAppReminderUrl(drawTitle: string, liveUrl: string = "https://www.elganador.com.co/sorteo-en-vivo"): string {
   const message = [
     `🔔 *¡EL SORTEO ESTÁ POR COMENZAR!* 🔔`,
     ``,

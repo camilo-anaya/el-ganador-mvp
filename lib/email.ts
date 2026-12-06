@@ -119,7 +119,7 @@ export async function sendTicketReceiptEmail(input: {
     return { sent: false, mode: "fallback", error: "Correo inválido" };
   }
 
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "https://el-ganador-mvp.vercel.app").replace(/\/$/, "");
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "https://www.elganador.com.co").replace(/\/$/, "");
   const formattedCop = new Intl.NumberFormat("es-CO", {
     style: "currency",
     currency: "COP",

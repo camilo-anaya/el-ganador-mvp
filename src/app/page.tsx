@@ -3795,7 +3795,7 @@ export default function CompactWhiteMarketplacePage() {
 
               {/* Botones de Redes Sociales */}
               {(() => {
-                const origin = typeof window !== 'undefined' ? window.location.origin : 'https://el-ganador-mvp.vercel.app';
+                const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.elganador.com.co';
                 const directShareUrl = shareModalItem.id.startsWith('demo-')
                   ? `${origin}/rifa/${shareModalItem.id}`
                   : `${origin}/?sorteo=${shareModalItem.id}`;

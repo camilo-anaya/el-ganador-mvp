@@ -12,7 +12,7 @@ interface Props {
 export default function SocialShareModal({
   title,
   ticketNumbers,
-  url = "https://el-ganador-mvp.vercel.app",
+  url = "https://www.elganador.com.co",
   buttonText = "🚀 Compartir en Redes"
 }: Props) {
   const [isOpen, setIsOpen] = useState(false);

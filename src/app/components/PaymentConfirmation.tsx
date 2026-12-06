@@ -99,7 +99,7 @@ export default function PaymentConfirmation({ reference }: { reference: string }
     const whatsappShareText = encodeURIComponent(
       `¡Hola! Mis balotas oficiales en El Ganador para el sorteo *${drawTitle}* son: ${numbers
         .map((n) => `#${n}`)
-        .join(", ")}. Consulta la transmisión en vivo aquí: https://el-ganador-mvp.vercel.app/sorteo-en-vivo`
+        .join(", ")}. Consulta la transmisión en vivo aquí: https://www.elganador.com.co/sorteo-en-vivo`
     );
 
     return (

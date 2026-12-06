@@ -13,7 +13,7 @@ export default function CalendarReminderButton({
   drawTitle = 'Sorteo Oficial El Ganador',
   ticketNumbers = [],
   drawDate,
-  customLocationUrl = 'https://el-ganador-mvp.vercel.app/sorteo-en-vivo',
+  customLocationUrl = 'https://www.elganador.com.co/sorteo-en-vivo',
 }: CalendarReminderProps) {
   const [downloadSuccess, setDownloadSuccess] = useState(false);
 
