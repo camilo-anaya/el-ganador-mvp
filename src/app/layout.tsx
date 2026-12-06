@@ -14,6 +14,19 @@ export const metadata: Metadata = {
   },
   description:
     "Sueña, participa y gana. Marketplace digital de sorteos verificados con auditoría criptográfica SHA-256 y pagos seguros con Wompi en Colombia.",
+  robots:
+    process.env.MAINTENANCE_MODE !== "false"
+      ? {
+          index: false,
+          follow: false,
+          nocache: true,
+          googleBot: {
+            index: false,
+            follow: false,
+            noimageindex: true,
+          },
+        }
+      : { index: true, follow: true },
   applicationName: "El Ganador",
   openGraph: {
     type: "website",
