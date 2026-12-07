@@ -8,6 +8,9 @@ import "./mobile-perf.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://www.elganador.com.co"),
+  alternates: {
+    canonical: "https://www.elganador.com.co",
+  },
   title: {
     default: "El Ganador · Sorteos y Rifas Verificadas en Colombia",
     template: "%s · El Ganador",

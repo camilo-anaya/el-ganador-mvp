@@ -164,6 +164,10 @@ export function middleware(req: NextRequest) {
       secure: req.nextUrl.protocol === 'https:' || process.env.VERCEL === '1',
       path: '/',
     });
+  } else if (pathname !== '/') {
+    // Incluso al salir de mantenimiento, evitar que Google indexe subpáginas sueltas (privacidad, ingreso, etc.):
+    // así siempre aparece UN SOLO resultado principal limpio (https://www.elganador.com.co)
+    res.headers.set('X-Robots-Tag', 'noindex, follow');
   }
   return res;
 }
