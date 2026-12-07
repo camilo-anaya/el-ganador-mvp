@@ -8,9 +8,20 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 const SURFACE_COOKIE = 'elganador_surface';
 const VIP_ACCESS_COOKIE = 'elganador_vip_access';
-const VIP_COOKIE_VERSION = 'v2';
+const VIP_COOKIE_PREFIX = 'v3:';
+const VIP_IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 min de inactividad máxima + cookie de sesión (se borra al cerrar el navegador)
 const MAINTENANCE_ENABLED = process.env.MAINTENANCE_MODE !== 'false';
 const VIP_ACCESS_CODE = (process.env.VIP_ACCESS_CODE || 'elganador2026777').trim().toLowerCase();
+
+function makeVipSessionCookieValue(): string {
+  return `${VIP_COOKIE_PREFIX}${Date.now() + VIP_IDLE_TIMEOUT_MS}`;
+}
+
+function isVipCookieValid(raw?: string): boolean {
+  if (!raw || !raw.startsWith(VIP_COOKIE_PREFIX)) return false;
+  const expMs = Number(raw.slice(VIP_COOKIE_PREFIX.length));
+  return Number.isFinite(expMs) && Date.now() < expMs;
+}
 
 /** Rutas que pertenecen SOLO a la superficie cliente privada. */
 const CLIENT_ONLY_PREFIXES = [
@@ -60,12 +71,13 @@ export function middleware(req: NextRequest) {
           target.pathname = '/';
         }
         const res = NextResponse.redirect(target);
-        res.cookies.set(VIP_ACCESS_COOKIE, VIP_COOKIE_VERSION, {
+        // Cookie de sesión pura (SIN maxAge/expires): se elimina automáticamente al cerrar el navegador,
+        // más candado deslizante de 30 min de inactividad para navegadores móviles que dejan pestañas en segundo plano.
+        res.cookies.set(VIP_ACCESS_COOKIE, makeVipSessionCookieValue(), {
           httpOnly: true,
           sameSite: 'lax',
           secure: req.nextUrl.protocol === 'https:' || process.env.VERCEL === '1',
           path: '/',
-          maxAge: 60 * 60 * 24 * 7, // 7 días
         });
         res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
         return res;
@@ -78,11 +90,12 @@ export function middleware(req: NextRequest) {
       return res;
     }
 
-    const hasVipAccess = req.cookies.get(VIP_ACCESS_COOKIE)?.value === VIP_COOKIE_VERSION;
+    const hasVipAccess = isVipCookieValid(req.cookies.get(VIP_ACCESS_COOKIE)?.value);
 
     if (!hasVipAccess) {
       if (pathname === '/mantenimiento') {
         const res = NextResponse.next();
+        res.cookies.delete(VIP_ACCESS_COOKIE);
         res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
         return res;
       }
@@ -91,6 +104,7 @@ export function middleware(req: NextRequest) {
       maintUrl.pathname = '/mantenimiento';
       maintUrl.search = '';
       const res = NextResponse.rewrite(maintUrl);
+      res.cookies.delete(VIP_ACCESS_COOKIE);
       res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
       res.headers.set('Cache-Control', 'no-store, max-age=0');
       return res;
@@ -143,6 +157,13 @@ export function middleware(req: NextRequest) {
   const res = NextResponse.next();
   if (MAINTENANCE_ENABLED) {
     res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    // Renovar ventana deslizante de 30 min mientras navegas activamente (sigue siendo cookie de sesión)
+    res.cookies.set(VIP_ACCESS_COOKIE, makeVipSessionCookieValue(), {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: req.nextUrl.protocol === 'https:' || process.env.VERCEL === '1',
+      path: '/',
+    });
   }
   return res;
 }
